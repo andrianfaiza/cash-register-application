@@ -18,7 +18,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
                 </svg>
             </span>
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari transaksi, proyek..." class="pl-9 pr-4 py-2 w-40 md:w-64 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="text" name="q" value="{{ request('q') }}" placeholder="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Search transactions, projects...' : 'Cari transaksi, proyek...' }}" class="pl-9 pr-4 py-2 w-40 md:w-64 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
         </form>
         <button onclick="toggleSearchBar()" class="sm:hidden p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

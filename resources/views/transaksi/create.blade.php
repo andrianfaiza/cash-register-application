@@ -12,7 +12,7 @@
         {{-- Header --}}
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/50">
             <div>
-                <h3 id="modalTitle" class="font-bold text-lg text-slate-800 dark:text-slate-100">Tambah Transaksi Baru</h3>
+                <h3 id="modalTitle"  data-title-edit="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Edit Transaction' : 'Edit Transaksi' }}" data-title-add="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Add New Transaction' : 'Tambah Transaksi Baru' }}" class="font-bold text-lg text-slate-800 dark:text-slate-100"></h3>
             </div>
             <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -33,7 +33,9 @@
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">Input detail transaksi kas masuk atau kas keluar.</p>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">
+                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Input transaction details for cash inflow or outflow.' : 'Input detail transaksi kas masuk atau kas keluar.' }}
+                    </p>
                 </div>
 
                 {{-- Tipe transaksi: Kas Keluar / Kas Masuk --}}
@@ -41,12 +43,12 @@
                     <button type="button" id="tabKeluar" onclick="setTipe('keluar')"
                         class="flex items-center justify-center gap-2 py-2 rounded-md text-sm font-semibold transition-colors bg-white dark:bg-slate-800 shadow text-slate-800 dark:text-slate-100">
                         <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                        Kas Keluar
+                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Cash Outflow' : 'Kas Keluar' }}
                     </button>
                     <button type="button" id="tabMasuk" onclick="setTipe('masuk')"
                         class="flex items-center justify-center gap-2 py-2 rounded-md text-sm font-semibold transition-colors text-slate-400">
                         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        Kas Masuk
+                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Cash Inflow' : 'Kas Masuk' }}
                     </button>
                 </div>
 
@@ -54,7 +56,7 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                            NOMINAL TRANSAKSI
+                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TRANSACTION AMOUNT' : 'NOMINAL TRANSAKSI' }}
                         </label>
                         <div class="flex items-center bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 focus-within:ring-2 focus-within:ring-blue-500">
                             <span class="text-sm font-semibold text-slate-600 dark:text-slate-400 mr-2">Rp</span>
@@ -64,7 +66,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                            TANGGAL TRANSAKSI
+                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TRANSACTION DATE' : 'TANGGAL TRANSAKSI' }}
                         </label>
                         <div class="relative">
                             <input type="date" name="tanggal" value="{{ now()->format('Y-m-d') }}"
@@ -80,28 +82,30 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                            KATEGORI
+                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'CATEGORY' : 'KATEGORI' }}
                         </label>
                         <select name="kategori" id="inputKategori" required class="w-full bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-slate-600 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            <option value="" selected disabled class="text-slate-400">Pilih kategori...</option>
+                            <option value="" selected disabled class="text-slate-400">{{
+                                ($appSettings->bahasa ?? 'id') === 'en' ? 'Select Category' : 'Pilih Kategori'
+                            }}</option>
                             <optgroup label="Kategori Kas Keluar" data-tipe="keluar">
-                                <option value="operasional">Operasional</option>
-                                <option value="proyek">Proyek</option>
-                                <option value="gaji">Gaji &amp; Kompensasi</option>
-                                <option value="pajak">Pajak &amp; Legalitas</option>
+                                <option value="operasional">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Operational' : 'Operasional' }}</option>
+                                <option value="proyek">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}</option>
+                                <option value="gaji">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Salary & Benefits' : 'Gaji &amp; Kompensasi' }}</option>
+                                <option value="pajak">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Taxes & Legalities' : 'Pajak &amp; Legalitas' }}</option>
                             </optgroup>
                             <optgroup label="Kategori Kas Masuk" data-tipe="masuk" hidden>
-                                <option value="pendapatan">Pendapatan / Penjualan</option>
-                                <option value="proyek">Proyek</option>
-                                <option value="bunga_bank">Bunga Bank</option>
-                                <option value="injeksi_modal">Injeksi Modal</option>
-                                <option value="pinjaman">Pinjaman</option>
+                                <option value="pendapatan">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Income / Sales' : 'Pendapatan / Penjualan' }}</option>
+                                <option value="proyek">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}</option>
+                                <option value="bunga_bank">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Bank Interest' : 'Bunga Bank' }}</option>
+                                <option value="injeksi_modal">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Equity Injection' : 'Injeksi Modal' }}</option>
+                                <option value="pinjaman">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Loan' : 'Pinjaman' }}</option>
                             </optgroup>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                            PROYEK (OPTIONAL)
+                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'PROJECT (OPTIONAL)' : 'PROYEK (OPTIONAL)' }}
                         </label>
                         <select name="proyek_id" class="w-full bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="">Non-Proyek</option>
@@ -115,9 +119,9 @@
                 {{-- Deskripsi --}}
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                        DESKRIPSI TRANSAKSI
+                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TRANSACTION DESCRIPTION' : 'DESKRIPSI TRANSAKSI' }}
                     </label>
-                    <textarea name="deskripsi" rows="3" placeholder="Contoh: Pembelian material semen 100 sak..."
+                    <textarea name="deskripsi" rows="3" placeholder="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Enter transaction description...' : 'Masukkan deskripsi transaksi...' }}"
                         class="w-full bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
                 </div>
 
@@ -125,25 +129,25 @@
                 <div class="grid grid-cols-2 gap-4 items-start">
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                            REKENING / KAS SUMBER
+                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'ACCOUNT / CASH SOURCE' : 'REKENING / KAS SUMBER' }}
                         </label>
                         <select name="rekening_id" class="w-full bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            <option value="kas-besar" selected>Kas Besar (Tunai)</option>
-                            <option value="mandiri">Bank Mandiri Corp</option>
-                            <option value="bca">BCA Giral Bisnis</option>
-                            <option value="petty-cash">Petty Cash Kantor</option>
+                            <option value="kas-besar" selected>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Main Cash' : 'Kas Besar' }} ({{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Cash' : 'Tunai' }})</option>
+                            <option value="mandiri">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Mandiri Bank' : 'Bank Mandiri Corp' }}</option>
+                            <option value="bca">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'BCA Business' : 'BCA Giral Bisnis' }}</option>
+                            <option value="petty-cash">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Petty Cash' : 'Petty Cash Kantor' }}</option>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-1.5">
-                            BUKTI TRANSAKSI
+                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TRANSACTION EVIDENCE' : 'BUKTI TRANSAKSI' }}
                         </label>
                         <div class="flex items-center gap-2">
                             <label class="flex-1 flex flex-col items-center justify-center gap-1 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-lg py-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-950/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 12v9m0-9l-3 3m3-3l3 3M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6" />
                                 </svg>
-                                <span id="fileNameLabel" class="text-xs text-slate-400 text-center px-2">Klik untuk upload</span>
+                                <span id="fileNameLabel" data-default-label="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Click to upload' : 'Klik untuk upload' }}" class="text-xs text-slate-400 text-center px-2">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Click to upload' : 'Klik untuk upload' }}</span>
                                 <input type="file" name="bukti" accept="image/*,.pdf" class="hidden" onchange="updateFileName(this)">
                             </label>
                             <div class="w-11 h-11 shrink-0 flex items-center justify-center border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950/50">
@@ -159,11 +163,11 @@
             {{-- Footer --}}
             <div class="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-800">
                 <button type="button" onclick="closeModal()" class="text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
-                    Batal
+                    {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Cancel' : 'Batal' }}
                 </button>
 
                 <button type="submit" class="flex items-center gap-2 bg-slate-950 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg">
-                    Simpan Transaksi
+                    {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Save Transaction' : 'Simpan Transaksi' }}
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                     </svg>

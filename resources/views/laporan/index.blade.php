@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Laporan')
-@section('page-title', 'Laporan')
+@section('title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Reports' : 'Laporan')
+@section('page-title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Reports' : 'Laporan')
 @section('description', 'Analisis cash flow, pembagian pengeluaran, dan ekspor laporan.')
 @section('content')
 

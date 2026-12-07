@@ -124,8 +124,11 @@ function toggleHapusMode() {
             exitHapusModeProyek();
             return;
         }
+        const btnHapus = document.getElementById('btnHapusProyek');
+        const confirmTemplate = btnHapus?.dataset.confirmDelete || 'Hapus :count proyek terpilih?';
+        const confirmMsg = confirmTemplate.replace(':count', checked.length);
 
-        if (!confirm(`Hapus ${checked.length} proyek terpilih?`)) return;
+        if (!confirm(confirmMsg)) return;
 
         const container = document.getElementById('deleteProyekIds');
         container.innerHTML = '';
@@ -142,22 +145,27 @@ function toggleHapusMode() {
 
     hapusModeProyek = true;
     document.querySelectorAll('.hapus-col').forEach((el) => el.classList.remove('hidden'));
-    document.getElementById('btnHapusProyek').innerHTML = `
+    const btnHapus = document.getElementById('btnHapusProyek');
+    const labelDeleteSelected = btnHapus.dataset.labelDeleteSelected || 'Hapus Terpilih';
+
+    btnHapus.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
-        Hapus Terpilih`;
+        ${labelDeleteSelected}`;
 }
 
 function exitHapusModeProyek() {
     hapusModeProyek = false;
     document.querySelectorAll('.hapus-col').forEach((el) => el.classList.add('hidden'));
     document.querySelectorAll('.proyek-checkbox').forEach((cb) => { cb.checked = false; });
-    document.getElementById('btnHapusProyek').innerHTML = `
+    const btnHapus = document.getElementById('btnHapusProyek');
+    const labelDelete = btnHapus.dataset.labelDelete || 'Hapus';
+    btnHapus.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
-        Hapus`;
+        ${labelDelete}`;
 }
 
 document.addEventListener('keydown', (e) => {

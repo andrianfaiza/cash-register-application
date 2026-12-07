@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Proyek')
-@section('page-title', 'Proyek')
+@section('title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek')
+@section('page-title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek')
 @section('description', 'Memantau dana khusus proyek, penyerapan anggaran secara berkala, dan sisa alokasi.')
 @section('content')
 
@@ -67,6 +67,9 @@
                 onclick="toggleHapusMode()"
                 id="btnHapusProyek"
                 title="Hapus Proyek"
+                data-label-delete="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete' : 'Hapus' }}"
+                data-label-delete-selected="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete Selected' : 'Hapus Terpilih' }}"
+                data-confirm-delete="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete :count selected project(s)?' : 'Hapus :count proyek terpilih?' }}"
                 class="flex items-center gap-2 bg-white dark:bg-slate-900 hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500 border border-red-200 dark:border-red-900/50 hover:border-red-300 text-sm font-medium px-4 py-2 rounded-lg transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

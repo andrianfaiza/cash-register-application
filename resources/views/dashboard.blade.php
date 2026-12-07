@@ -97,7 +97,7 @@
                 <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Active Project Allocation' : 'Alokasi & Progres Proyek' }}</h2>
                 <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Distribution & budget realization' : 'Distribusi pagu & realisasi biaya proyek' }}</p>
             </div>
-            <a class="text-xs underline text-blue-600 dark:text-blue-400 font-medium" href="{{ route('proyek')}}">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'View Details' : 'Lihat Detail' }}</a>
+            <a class="text-xs text-blue-600 dark:text-blue-400 font-medium" href="{{ route('proyek')}}">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'View Details' : 'Lihat Detail' }} &rarr;</a>
         </div>
 
         {{-- Doughnut Chart with Central Progress / Text --}}
@@ -162,7 +162,7 @@
             <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Recent Transactions' : 'Transaksi Terbaru' }}</h2>
             <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Latest cash flow records & verification status' : 'Catatan mutasi kas masuk dan keluar terkini' }}</p>
         </div>
-        <a class="text-xs underline text-blue-600 dark:text-blue-400 font-medium" href="{{ route('transaksi')}}">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'View All Transactions' : 'Lihat Semua Transaksi' }} &rarr;</a>
+        <a class="text-xs text-blue-600 dark:text-blue-400 font-medium" href="{{ route('transaksi')}}">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'View All Transactions' : 'Lihat Semua Transaksi' }} &rarr;</a>
     </div>
 
     <div class="hidden md:block overflow-x-auto">

@@ -16,11 +16,13 @@ function resetTransaksiForm() {
     form.action = window.transaksiRoutes.store;
     form.querySelector('[name="_method"]')?.remove();
 
-    document.getElementById('modalTitle').textContent = 'Tambah Transaksi Baru';
+    const modalTitle = document.getElementById('modalTitle');
+    modalTitle.textContent = modalTitle.dataset.titleAdd || 'Tambah Transaksi Baru';
     form.reset();
 
     setTipe('keluar');
-    document.getElementById('fileNameLabel').textContent = 'Klik untuk upload';
+    const fileNameLabel = document.getElementById('fileNameLabel');
+    fileNameLabel.textContent = fileNameLabel.dataset.defaultLabel || 'Klik untuk upload';
 }
 
 function openModal() {
@@ -69,7 +71,8 @@ function editTransaksi(id) {
     }
     methodInput.value = 'PUT';
 
-    document.getElementById('modalTitle').textContent = 'Edit Transaksi';
+    const modalTitle = document.getElementById('modalTitle');
+    modalTitle.textContent = modalTitle.dataset.titleEdit || 'Edit Transaksi';
 
     setTipe(data.tipe);
     form.querySelector('[name="nominal"]').value = data.nominal;
@@ -78,7 +81,8 @@ function editTransaksi(id) {
     form.querySelector('[name="proyek_id"]').value = data.proyek_id ?? '';
     form.querySelector('[name="deskripsi"]').value = data.deskripsi ?? '';
     form.querySelector('[name="rekening_id"]').value = data.rekening_id ?? 'kas-besar';
-    document.getElementById('fileNameLabel').textContent = 'Klik untuk upload';
+    const fileNameLabel = document.getElementById('fileNameLabel');
+    fileNameLabel.textContent = fileNameLabel.dataset.defaultLabel || 'Klik untuk upload';
 
     const modal = document.getElementById('formModal');
     const backdrop = document.getElementById('modalBackdrop');
@@ -100,7 +104,11 @@ function toggleHapusMode() {
             return;
         }
 
-        if (!confirm(`Hapus ${checked.length} transaksi terpilih?`)) return;
+        const btnHapus = document.getElementById('btnHapusTransaksi');
+        const confirmTemplate = btnHapus?.dataset.confirmDelete || 'Hapus :count Transaksi terpilih?';
+        const confirmMsg = confirmTemplate.replace(':count', checked.length);
+
+        if (!confirm(confirmMsg)) return;
 
         const container = document.getElementById('deleteTransaksiIds');
         container.innerHTML = '';
@@ -117,24 +125,28 @@ function toggleHapusMode() {
 
     hapusModeTransaksi = true;
     document.querySelectorAll('.hapus-col').forEach((el) => el.classList.remove('hidden'));
-    document.getElementById('btnHapusTransaksi').innerHTML = `
+    const btnHapus = document.getElementById('btnHapusTransaksi');
+    const labelDeleteSelected = btnHapus.dataset.labelDeleteSelected || 'Hapus Terpilih';
+
+    btnHapus.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
-        Hapus Terpilih`;
+        <span class="inline">${labelDeleteSelected}</span>`;
 }
 
 function exitHapusModeTransaksi() {
     hapusModeTransaksi = false;
     document.querySelectorAll('.hapus-col').forEach((el) => el.classList.add('hidden'));
     document.querySelectorAll('.transaksi-checkbox').forEach((cb) => { cb.checked = false; });
-    const selectAll = document.getElementById('selectAllTransaksi');
-    if (selectAll) selectAll.checked = false;
-    document.getElementById('btnHapusTransaksi').innerHTML = `
+    const btnHapus = document.getElementById('btnHapusTransaksi');
+    const labelDelete = btnHapus.dataset.labelDelete || 'Hapus';
+
+    btnHapus.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
-        Hapus`;
+        <span class="inline">${labelDelete}</span>`;
 }
 
 function toggleSelectAllTransaksi(source) {
