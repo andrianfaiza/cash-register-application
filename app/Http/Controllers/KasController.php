@@ -528,8 +528,6 @@ class KasController extends Controller
     {
         $data = $request->validate([
             'bahasa' => ['required', 'in:id,en'],
-            'mata_uang' => ['required', 'in:idr,usd'],
-            'format_tanggal' => ['required', 'in:dd/mm/yyyy,yyyy-mm-dd'],
             'mode_tampilan' => ['required', 'in:light,dark'],
             'notif_email' => ['nullable', 'boolean'],
             'notif_sistem' => ['nullable', 'boolean'],

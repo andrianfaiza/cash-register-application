@@ -27,16 +27,33 @@
         $user->telepon = $user->telepon ?? '-';
         $user->nip = $user->nip ?? '-';
         $user->departemen = $user->departemen ?? 'Finance & Accounting';
+        $perangkatSaatIni = parse_user_agent(request()->userAgent());
         $sesiAktif = [
-            ['perangkat' => request()->userAgent() ?: (($appSettings->bahasa ?? 'id') === 'en' ? 'Current Device' : 'Perangkat saat ini'), 'ip' => request()->ip(), 'lokasi' => (($appSettings->bahasa ?? 'id') === 'en' ? 'Current Location' : 'Lokasi saat ini'), 'waktu' => (($appSettings->bahasa ?? 'id') === 'en' ? 'Now' : 'Sekarang'), 'aktif' => true],
+            [
+                'perangkat' => request()->userAgent()
+                    ? $perangkatSaatIni['label']
+                    : (($appSettings->bahasa ?? 'id') === 'en' ? 'Current Device' : 'Perangkat saat ini'),
+                'ip' => request()->ip(),
+                'lokasi' => (($appSettings->bahasa ?? 'id') === 'en' ? 'Current Location' : 'Lokasi saat ini'),
+                'waktu' => (($appSettings->bahasa ?? 'id') === 'en' ? 'Now' : 'Sekarang'),
+                'aktif' => true,
+            ],
         ];
 
-        $riwayatLogin = $loginHistory->map(fn ($activity) => [
-            'waktu' => $activity->logged_in_at->format('d M Y, H:i'),
-            'ip' => $activity->ip_address ?: '-',
-            'perangkat' => $activity->user_agent ?: (($appSettings->bahasa ?? 'id') === 'en' ? 'Unknown Device' : 'Perangkat tidak diketahui'),
-            'status' => $activity->status,
-        ]);
+        $riwayatLogin = $loginHistory->map(function ($activity) use ($appSettings) {
+            $perangkat = parse_user_agent($activity->user_agent);
+
+            return [
+                'waktu' => $activity->logged_in_at
+                    ->locale($appSettings->bahasa ?? 'id')
+                    ->translatedFormat('j F Y, H:i'),
+                'ip' => $activity->ip_address ?: '-',
+                'perangkat' => $activity->user_agent
+                    ? $perangkat['label']
+                    : (($appSettings->bahasa ?? 'id') === 'en' ? 'Unknown Device' : 'Perangkat tidak diketahui'),
+                'status' => $activity->status,
+            ];
+        });
     @endphp
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
@@ -71,13 +88,13 @@
                     </button>
                     @if ($user->foto !== 'no-profile.jpg')
                         <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
-                        <form method="POST" action="{{ route('profile.update') }}" onsubmit="return confirm('Kembalikan foto profil ke foto default?')">
+                        <form method="POST" action="{{ route('profile.update') }}" onsubmit="return confirm('{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Are you sure you want to reset your profile photo to the default?' : 'Apakah Anda yakin ingin mengembalikan foto profil ke default?' }}')">
                             @csrf
                             @method('PUT')
                             <input type="hidden" name="reset_foto" value="1">
                             <button type="submit" class="flex w-full items-center gap-3 px-3 py-2.5 text-sm text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Reset to Default Photo' : 'Kembalikan ke Foto Default' }}
+                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Remove Profile Photo' : 'Hapus Foto Profil' }}
                             </button>
                         </form>
                     @endif

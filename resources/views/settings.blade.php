@@ -2,7 +2,7 @@
 
 @section('title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Settings' : 'Pengaturan')
 @section('page-title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Settings' : 'Pengaturan')
-@section('description', ($appSettings->bahasa ?? 'id') === 'en' ? 'Manage language preferences, currency format, display mode, and application notifications.' : 'Kelola preferensi bahasa, format mata uang, mode tampilan, dan notifikasi aplikasi.')
+@section('description', ($appSettings->bahasa ?? 'id') === 'en' ? 'Manage language preferences, display mode, and application notifications.' : 'Kelola preferensi bahasa, mode tampilan, dan notifikasi aplikasi.')
 
 @section('content')
 <div class="max-w-5xl mx-auto space-y-6">
@@ -33,21 +33,21 @@
         @csrf
         @method('PUT')
 
-        {{-- Bahasa & Format --}}
+        {{-- Bahasa & Lokalisasi --}}
         <div class="app-card bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
             <div class="flex items-center justify-between mb-5">
                 <h2 class="text-xs font-bold text-slate-800 dark:text-slate-200 tracking-wider uppercase">
-                    {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Language & Formatting' : 'Bahasa & Format' }}
+                    {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Language & Localization' : 'Bahasa & Lokalisasi' }}
                 </h2>
                 <span class="text-xs text-slate-400">
-                    {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'App Localization' : 'Lokalisasi Sistem' }}
+                    {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'System Settings' : 'Pengaturan Sistem' }}
                 </span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
                 {{-- Pilihan Bahasa --}}
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 tracking-wide mb-2">
+                    <label for="selectBahasa" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 tracking-wide mb-2">
                         {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'LANGUAGE' : 'BAHASA' }}
                     </label>
                     <select name="bahasa" id="selectBahasa" onchange="updatePreview()" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
@@ -55,63 +55,11 @@
                         <option value="en" {{ old('bahasa', $settings->bahasa ?? 'id') == 'en' ? 'selected' : '' }}>English (US)</option>
                     </select>
                     <p class="text-[11px] text-slate-400 mt-1.5">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Language for greeting & interface.' : 'Bahasa untuk salam & antarmuka.' }}
+                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Language for greetings, labels, and interface texts.' : 'Bahasa untuk salam, label, dan teks antarmuka.' }}
                     </p>
                 </div>
 
-                {{-- Pilihan Mata Uang --}}
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 tracking-wide mb-2">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'CURRENCY' : 'MATA UANG' }}
-                    </label>
-                    <select name="mata_uang" id="selectMataUang" onchange="updatePreview()" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                        <option value="idr" {{ old('mata_uang', $settings->mata_uang ?? 'idr') == 'idr' ? 'selected' : '' }}>IDR (Rp) - Rupiah Indonesia</option>
-                        <option value="usd" {{ old('mata_uang', $settings->mata_uang ?? 'idr') == 'usd' ? 'selected' : '' }}>USD ($) - US Dollar</option>
-                    </select>
-                    <p class="text-[11px] text-slate-400 mt-1.5">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Symbol & number separator for all cash numbers.' : 'Simbol & pemisah ribuan nominal kas.' }}
-                    </p>
-                </div>
 
-                {{-- Pilihan Format Tanggal --}}
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 tracking-wide mb-2">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'DATE FORMAT' : 'FORMAT TANGGAL' }}
-                    </label>
-                    <select name="format_tanggal" id="selectFormatTanggal" onchange="updatePreview()" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                        <option value="dd/mm/yyyy" {{ old('format_tanggal', $settings->format_tanggal ?? 'dd/mm/yyyy') == 'dd/mm/yyyy' ? 'selected' : '' }}>DD/MM/YYYY (25/09/2026)</option>
-                        <option value="yyyy-mm-dd" {{ old('format_tanggal', $settings->format_tanggal ?? 'dd/mm/yyyy') == 'yyyy-mm-dd' ? 'selected' : '' }}>YYYY-MM-DD (2026-09-25)</option>
-                    </select>
-                    <p class="text-[11px] text-slate-400 mt-1.5">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Format for reports & transaction dates.' : 'Format tanggal tabel & laporan transaksi.' }}
-                    </p>
-                </div>
-            </div>
-
-            {{-- LIVE PREVIEW BOX --}}
-            <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
-                <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                    <span>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Live Format Preview' : 'Pratinjau Format Langsung' }}</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 dark:bg-slate-950/80 rounded-lg border border-slate-200 dark:border-slate-800/80">
-                    <div class="p-2.5 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800">
-                        <span class="text-[10px] text-slate-400 uppercase font-semibold block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Greeting Preview' : 'Contoh Salam' }}</span>
-                        <span id="previewGreeting" class="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">Selamat Pagi, Admin</span>
-                    </div>
-                    <div class="p-2.5 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800">
-                        <span class="text-[10px] text-slate-400 uppercase font-semibold block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Currency Preview' : 'Contoh Saldo Kas' }}</span>
-                        <span id="previewCurrency" class="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 block">Rp 150.000.000</span>
-                    </div>
-                    <div class="p-2.5 bg-white dark:bg-slate-900 rounded-md border border-slate-200 dark:border-slate-800">
-                        <span class="text-[10px] text-slate-400 uppercase font-semibold block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Date Preview' : 'Contoh Tanggal' }}</span>
-                        <span id="previewDate" class="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">25/09/2026</span>
-                    </div>
-                </div>
             </div>
         </div>
 
@@ -153,45 +101,6 @@
             $isEmailNotif = (bool) old('notif_email', $settings->notif_email ?? true);
             $isSistemNotif = (bool) old('notif_sistem', $settings->notif_sistem ?? true);
         @endphp
-        <div class="app-card bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
-            <h2 class="text-xs font-bold text-slate-800 dark:text-slate-200 tracking-wider uppercase mb-5">
-                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Notification Preferences' : 'Pengaturan Notifikasi' }}
-            </h2>
-
-            <!-- Notifikasi via Email -->
-            <div class="flex items-center justify-between py-3 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Email Notifications' : 'Notifikasi via Email' }}
-                    </p>
-                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Send email alerts when new pending transactions require review.' : 'Kirim email saat ada pengajuan transaksi baru yang perlu diverifikasi.' }}
-                    </p>
-                </div>
-                <button type="button" id="toggleEmailNotif" onclick="toggleSwitch('toggleEmailNotif', 'inputNotifEmail')"
-                    class="relative w-11 h-6 rounded-full transition-colors {{ $isEmailNotif ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700' }} shrink-0 focus:outline-none">
-                    <span class="knob absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform {{ $isEmailNotif ? 'translate-x-5' : 'translate-x-0' }}"></span>
-                </button>
-                <input type="hidden" name="notif_email" id="inputNotifEmail" value="{{ $isEmailNotif ? '1' : '0' }}">
-            </div>
-
-            <!-- Notifikasi Sistem / Browser -->
-            <div class="flex items-center justify-between py-3">
-                <div>
-                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'System & Browser Alerts' : 'Notifikasi Sistem / Browser' }}
-                    </p>
-                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                        {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Display browser alert banners for low liquidity or budget limits.' : 'Tampilkan peringatan browser untuk saldo minim atau anggaran mendekati batas.' }}
-                    </p>
-                </div>
-                <button type="button" id="toggleSistemNotif" onclick="toggleSwitch('toggleSistemNotif', 'inputNotifSistem')"
-                    class="relative w-11 h-6 rounded-full transition-colors {{ $isSistemNotif ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700' }} shrink-0 focus:outline-none">
-                    <span class="knob absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform {{ $isSistemNotif ? 'translate-x-5' : 'translate-x-0' }}"></span>
-                </button>
-                <input type="hidden" name="notif_sistem" id="inputNotifSistem" value="{{ $isSistemNotif ? '1' : '0' }}">
-            </div>
-        </div>
 
         <!-- Submit Button -->
         <div class="flex justify-end pt-2">
@@ -225,31 +134,66 @@
     }
 
     function updatePreview() {
-        const bahasa = document.getElementById('selectBahasa').value;
-        const mataUang = document.getElementById('selectMataUang').value;
-        const formatTanggal = document.getElementById('selectFormatTanggal').value;
+        const select = document.getElementById('selectBahasa');
+        if (!select) return;
 
-        // Update Currency Preview
-        const previewCurrency = document.getElementById('previewCurrency');
-        if (previewCurrency) {
-            previewCurrency.textContent = mataUang === 'usd' ? '$ 150,000,000' : 'Rp 150.000.000';
-        }
+        const isEnglish = select.value === 'en';
 
-        // Update Date Preview
+        // Update the preview labels so they follow the selected language.
+        ['previewGreetingLabel', 'previewDateLabel'].forEach(function (id) {
+            const label = document.getElementById(id);
+            if (label) {
+                label.textContent = isEnglish ? label.dataset.en : label.dataset.id;
+            }
+        });
+
+        // Date preview with a full month name (7 December 2026 / 7 Desember 2026).
         const previewDate = document.getElementById('previewDate');
+        const now = new Date();
         if (previewDate) {
-            previewDate.textContent = formatTanggal === 'yyyy-mm-dd' ? '2026-09-25' : '25/09/2026';
+            previewDate.textContent = now.toLocaleDateString(isEnglish ? 'en-GB' : 'id-ID', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
         }
 
-        // Update Greeting Preview
+        // Greeting preview.
         const previewGreeting = document.getElementById('previewGreeting');
         if (previewGreeting) {
-            previewGreeting.textContent = bahasa === 'en' ? 'Good Morning, Admin' : 'Selamat Pagi, Admin';
+            const hour = now.getHours();
+            let greeting;
+            if (isEnglish) {
+                if (hour >= 3 && hour < 12) {
+                    greeting = 'Good Morning';
+                } else if (hour >= 12 && hour < 17) {
+                    greeting = 'Good Afternoon';
+                } else if (hour >= 17 && hour < 21) {
+                    greeting = 'Good Evening';
+                } else {
+                    greeting = 'Good Night';
+                }
+            } else {
+                if (hour >= 3 && hour < 11) {
+                    greeting = 'Selamat Pagi';
+                } else if (hour >= 11 && hour < 15) {
+                    greeting = 'Selamat Siang';
+                } else if (hour >= 15 && hour < 18) {
+                    greeting = 'Selamat Sore';
+                } else {
+                    greeting = 'Selamat Malam';
+                }
+            }
+            previewGreeting.textContent = greeting + ', Admin';
         }
     }
 
-    document.addEventListener('livewire:navigated', function() {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', updatePreview);
+    } else {
         updatePreview();
-    });
+    }
+
+    document.addEventListener('livewire:navigated', updatePreview);
 </script>
 @endsection
