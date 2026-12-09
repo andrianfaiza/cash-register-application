@@ -81,6 +81,7 @@ function editTransaksi(id) {
     form.querySelector('[name="proyek_id"]').value = data.proyek_id ?? '';
     form.querySelector('[name="deskripsi"]').value = data.deskripsi ?? '';
     form.querySelector('[name="rekening_id"]').value = data.rekening_id ?? 'kas-besar';
+    form.querySelector('[name="status"]').value = data.status ?? 'Pending';
     const fileNameLabel = document.getElementById('fileNameLabel');
     fileNameLabel.textContent = fileNameLabel.dataset.defaultLabel || 'Klik untuk upload';
 
@@ -227,8 +228,14 @@ function openDetailModal(id) {
     document.getElementById('detailRekening').textContent = data.rekening_id || 'KAS BESAR';
 
     const statusEl = document.getElementById('detailStatus');
-    statusEl.textContent = data.status || 'Sukses';
-    statusEl.className = `inline-block font-semibold px-2.5 py-1 rounded-full text-xs ${data.status === 'Sukses' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400'}`;
+    const status = data.status || 'Pending';
+    const statusClasses = {
+        Sukses: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400',
+        Pending: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400',
+        Gagal: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400',
+    };
+    statusEl.textContent = data.status_label || status;
+    statusEl.className = `inline-block font-semibold px-2.5 py-1 rounded-full text-xs ${statusClasses[status] || statusClasses.Pending}`;
 
     document.getElementById('detailDeskripsi').textContent = data.deskripsi || 'Tidak ada deskripsi.';
 

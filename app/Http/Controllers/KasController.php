@@ -251,6 +251,7 @@ class KasController extends Controller
             'proyek_id' => ['nullable', 'integer', 'exists:projects,id'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'rekening_id' => ['nullable', 'string', 'max:100'],
+            'status' => ['sometimes', 'in:Sukses,Pending,Gagal'],
             'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
@@ -258,7 +259,7 @@ class KasController extends Controller
             $data['bukti'] = $request->file('bukti')->store('bukti-transaksi', config('filesystems.receipts'));
         }
 
-        $data['status'] = 'Sukses';
+        $data['status'] = $data['status'] ?? 'Pending';
         Transaction::create($data);
 
         return redirect()->route('transaksi')->with('success', 'Transaksi berhasil disimpan.');
@@ -274,6 +275,7 @@ class KasController extends Controller
             'proyek_id' => ['nullable', 'integer', 'exists:projects,id'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'rekening_id' => ['nullable', 'string', 'max:100'],
+            'status' => ['sometimes', 'in:Sukses,Pending,Gagal'],
             'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
