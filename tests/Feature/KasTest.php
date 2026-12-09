@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\LoginActivity;
+use App\Models\Project;
+use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Tests\TestCase;
 
 class KasTest extends TestCase
@@ -45,7 +50,75 @@ class KasTest extends TestCase
         $this->assertDatabaseHas('transactions', [
             'nominal' => 500000,
             'deskripsi' => 'Setoran Awal Kas',
+            'status' => 'Pending',
         ]);
+    }
+
+    public function test_transaction_status_can_be_saved_and_updated(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/transaksi', [
+            'tipe' => 'masuk',
+            'nominal' => 750000,
+            'tanggal' => '2026-09-23',
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Setoran Status Gagal',
+            'rekening_id' => 'kas-besar',
+            'status' => 'Gagal',
+        ])->assertRedirect('/transaksi');
+
+        $transaction = Transaction::query()->where('deskripsi', 'Setoran Status Gagal')->firstOrFail();
+        $this->assertSame('Gagal', $transaction->status);
+
+        $this->actingAs($user)->put("/transaksi/{$transaction->id}", [
+            'tipe' => 'masuk',
+            'nominal' => 750000,
+            'tanggal' => '2026-09-23',
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Setoran Status Gagal',
+            'rekening_id' => 'kas-besar',
+            'status' => 'Sukses',
+        ])->assertRedirect('/transaksi');
+
+        $this->assertSame('Sukses', $transaction->fresh()->status);
+    }
+
+    public function test_transaction_status_must_be_a_known_value(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/transaksi', [
+            'tipe' => 'masuk',
+            'nominal' => 50000,
+            'tanggal' => '2026-09-23',
+            'kategori' => 'pendapatan',
+            'status' => 'Tidak Dikenal',
+        ])->assertSessionHasErrors('status');
+    }
+
+    public function test_transaction_status_labels_follow_active_language(): void
+    {
+        $settings = Setting::query()->create(['bahasa' => 'en']);
+        Cache::forget('app_settings');
+        View::share('appSettings', $settings);
+        app()->setLocale('en');
+
+        $user = User::factory()->create();
+        Transaction::create([
+            'tipe' => 'keluar',
+            'nominal' => 125000,
+            'tanggal' => '2026-09-23',
+            'kategori' => 'operasional',
+            'deskripsi' => 'Status Label Test',
+            'status' => 'Gagal',
+            'verifikasi_langsung' => 1,
+        ]);
+
+        $response = $this->actingAs($user)->get('/transaksi');
+
+        $response->assertSee('Failed');
+        $response->assertSee('name="status"', false);
     }
 
     public function test_user_can_create_and_manage_projects(): void
@@ -65,6 +138,97 @@ class KasTest extends TestCase
         ]);
     }
 
+    public function test_project_creation_rejects_invalid_budget_and_schedule(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->from('/proyek')->post('/proyek', [
+            'nama_proyek' => 'Proyek Tidak Valid',
+            'kategori_proyek' => 'renovasi',
+            'pagu_anggaran' => -1,
+            'tanggal_mulai' => '2026-09-10',
+            'tanggal_selesai' => '2026-09-09',
+        ]);
+
+        $response->assertRedirect('/proyek')
+            ->assertSessionHasErrors(['pagu_anggaran', 'tanggal_selesai']);
+
+        $this->get('/proyek')
+            ->assertOk()
+            ->assertSee('data-open-on-errors="true"', false)
+            ->assertSee('Periksa kembali data berikut:')
+            ->assertSee('Pagu anggaran minimal 0.')
+            ->assertSee('value="-1"', false);
+        $this->assertDatabaseMissing('projects', [
+            'nama_proyek' => 'Proyek Tidak Valid',
+        ]);
+    }
+
+    public function test_projects_page_renders_add_project_modal(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/proyek');
+
+        $response->assertOk();
+        $response->assertSee('id="proyekModal"', false);
+        $response->assertSee('name="nama_proyek"', false);
+        $response->assertSee('IDENTITAS PROYEK');
+        $response->assertSee('ANGGARAN &amp; JADWAL', false);
+    }
+
+    public function test_project_detail_payload_includes_lead_budget_and_transactions(): void
+    {
+        $user = User::factory()->create();
+        $lead = User::factory()->create(['name' => 'Project Lead']);
+        $project = Project::create([
+            'nama_proyek' => 'Project Details Test',
+            'kategori_proyek' => 'renovasi',
+            'pagu_anggaran' => 500000,
+            'tanggal_mulai' => '2026-09-10',
+            'tanggal_selesai' => '2026-09-20',
+            'project_lead_id' => $lead->id,
+            'departemen' => ['Logistik', 'Operasional'],
+        ]);
+        Transaction::create([
+            'tipe' => 'keluar',
+            'nominal' => 125000,
+            'tanggal' => '2026-09-12',
+            'kategori' => 'operasional',
+            'proyek_id' => $project->id,
+            'status' => 'Sukses',
+        ]);
+
+        $response = $this->actingAs($user)->get('/proyek');
+        $projectDetails = collect($response->viewData('proyekData'))->firstWhere('id', $project->id);
+        $transactionDetails = $projectDetails['transactions']->first();
+
+        $response->assertOk()->assertSee('id="proyekDetailModal"', false);
+        $this->assertSame('Project Lead', $projectDetails['project_lead']);
+        $this->assertSame('Rp 500.000', $projectDetails['budget_display']);
+        $this->assertSame('Rp 125.000', $projectDetails['spent_display']);
+        $this->assertSame('Rp 375.000', $projectDetails['remaining_budget_display']);
+        $this->assertSame(25, $projectDetails['progress']);
+        $this->assertSame('12/9/2026', $transactionDetails['tanggal_display']);
+        $this->assertSame('Sukses', $transactionDetails['status']);
+        $this->assertSame(125000, $transactionDetails['nominal']);
+    }
+
+    public function test_project_detail_labels_follow_active_language(): void
+    {
+        $settings = Setting::query()->create(['bahasa' => 'en']);
+        Cache::forget('app_settings');
+        View::share('appSettings', $settings);
+        app()->setLocale('en');
+
+        $response = $this->actingAs(User::factory()->create())->get('/proyek');
+
+        $response->assertOk()
+            ->assertSee('Project Details')
+            ->assertSee('TARGET SCHEDULE')
+            ->assertSee('RELATED TRANSACTIONS');
+    }
+
     public function test_user_can_update_settings(): void
     {
         $user = User::factory()->create();
@@ -82,6 +246,133 @@ class KasTest extends TestCase
         $this->assertDatabaseHas('settings', [
             'mode_tampilan' => 'dark',
         ]);
+    }
+
+    public function test_selected_date_filters_dashboard_and_transactions_and_persists_in_session(): void
+    {
+        $user = User::factory()->create();
+
+        Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 100000,
+            'tanggal' => '2026-11-03',
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Setoran Awal November',
+            'status' => 'Sukses',
+            'verifikasi_langsung' => 1,
+        ]);
+        Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 50000,
+            'tanggal' => '2026-11-05',
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Setoran Susulan November',
+            'status' => 'Sukses',
+            'verifikasi_langsung' => 1,
+        ]);
+        Transaction::create([
+            'tipe' => 'keluar',
+            'nominal' => 20000,
+            'tanggal' => '2026-11-10',
+            'kategori' => 'operasional',
+            'deskripsi' => 'Belanja Operasional November',
+            'status' => 'Sukses',
+            'verifikasi_langsung' => 1,
+        ]);
+
+        $dashboard = $this->actingAs($user)->get('/dashboard?date=2026-11-03');
+
+        $dashboard->assertSessionHas('global_date', '2026-11-03');
+        $dashboard->assertSee('Rp 100.000');
+        $dashboard->assertDontSee('Rp 150.000');
+        $dashboard->assertDontSee('Setoran Susulan November');
+
+        $transactions = $this->actingAs($user)->get('/transaksi');
+
+        $transactions->assertSee('Setoran Awal November');
+        $transactions->assertDontSee('Setoran Susulan November');
+        $transactions->assertDontSee('Belanja Operasional November');
+    }
+
+    public function test_topbar_renders_date_in_day_month_year_format(): void
+    {
+        $this->travelTo('2026-12-07 10:00:00');
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/dashboard');
+
+        $response->assertSee('7/12/2026');
+    }
+
+    public function test_updating_language_keeps_removed_currency_and_date_format_fields(): void
+    {
+        $user = User::factory()->create();
+        $settings = Setting::query()->create([
+            'bahasa' => 'id',
+            'mata_uang' => 'usd',
+            'format_tanggal' => 'yyyy-mm-dd',
+            'mode_tampilan' => 'light',
+            'notif_email' => true,
+            'notif_sistem' => true,
+        ]);
+
+        $response = $this->actingAs($user)->put('/settings', [
+            'bahasa' => 'en',
+            'mode_tampilan' => 'dark',
+            'notif_email' => 1,
+            'notif_sistem' => 0,
+        ]);
+
+        $response->assertRedirect('/settings');
+        $this->assertDatabaseHas('settings', [
+            'id' => $settings->id,
+            'bahasa' => 'en',
+            'mode_tampilan' => 'dark',
+            'mata_uang' => 'usd',
+            'format_tanggal' => 'yyyy-mm-dd',
+        ]);
+    }
+
+    public function test_projects_page_shows_full_totals_regardless_of_active_date(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::query()->create([
+            'nama_proyek' => 'Proyek Tanpa Filter Tanggal',
+            'kategori_proyek' => 'renovasi',
+            'pagu_anggaran' => 100000000,
+            'status' => 'aktif',
+        ]);
+        Transaction::create([
+            'tipe' => 'keluar',
+            'nominal' => 2500000,
+            'tanggal' => '2026-12-01',
+            'kategori' => 'operasional',
+            'proyek_id' => $project->id,
+            'deskripsi' => 'Belanja Proyek Desember',
+            'status' => 'Sukses',
+            'verifikasi_langsung' => 1,
+        ]);
+
+        $response = $this->actingAs($user)->get('/proyek?date=2026-11-03');
+
+        $response->assertSee('Proyek Tanpa Filter Tanggal');
+        $response->assertSee('Rp 2.500.000');
+    }
+
+    public function test_profile_parses_user_agent_into_readable_browser_and_os(): void
+    {
+        $user = User::factory()->create();
+        LoginActivity::create([
+            'user_id' => $user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0',
+            'status' => 'Berhasil',
+            'logged_in_at' => now(),
+        ]);
+
+        $response = $this->actingAs($user)->get('/profile');
+
+        $response->assertSee('Microsoft Edge • Windows');
     }
 
     public function test_user_can_search(): void
