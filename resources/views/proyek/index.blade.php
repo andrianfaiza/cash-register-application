@@ -2,29 +2,29 @@
 
 @section('title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek')
 @section('page-title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek')
-@section('description', 'Memantau dana khusus proyek, penyerapan anggaran secara berkala, dan sisa alokasi.')
+@section('description', ($appSettings->bahasa ?? 'id') === 'en' ? 'Monitor project budgets, budget realization, and remaining allocations.' : 'Memantau dana khusus proyek, penyerapan anggaran secara berkala, dan sisa alokasi.')
 @section('content')
 
 <div class="block lg:hidden mb-6">
-<!-- Card Utama Warna Gelap/Biru -->
+<!-- Main dark summary card -->
 <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-lg">
-    <!-- Saldo Utama (Di Atas) -->
+    <!-- Main budget ceiling -->
     <div class="mb-5">
         <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TOTAL PROJECT BUDGET CEILING' : 'TOTAL PAGU ANGGARAN PROYEK' }}</p>
         <h2 class="text-2xl  text-slate-400 font-bold mt-1">{{ format_currency($totalBudget) }}</h2>
         <p class="text-[11px] text-slate-400 mt-1">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Budgeted across ' . $projects->where('status', 'aktif')->count() . ' active projects' : 'Dianggarkan dalam ' . $projects->where('status', 'aktif')->count() . ' proyek aktif' }}</p>
     </div>
 
-    <!-- 2 Box di Dalam (Pemasukan & Pengeluaran) -->
+    <!-- Budget realization and remaining balance -->
     <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-800">
-        <!-- Box Pemasukan -->
+        <!-- Budget realization -->
         <div class="app-card bg-slate-800/60 rounded-xl p-3 border border-slate-700/50">
             <p class="text-[10px] uppercase font-semibold text-slate-400 block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'BUDGET REALIZATION' : 'REALISASI PENYERAPAN' }}</p>
             <h2 class="text-sm font-bold text-slate-400 mt-0.5 block">{{ format_currency($totalSpent) }}</h2>
             <p class="text-[9px] text-slate-400 block mt-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? $persentaseRealisasi . ' of total ceiling' : $persentaseRealisasi . ' dari total pagu' }}</p>
         </div>
 
-        <!-- Box Pengeluaran -->
+        <!-- Remaining project balance -->
         <div class="app-card bg-slate-800/60 rounded-xl p-3 border border-slate-700/50">
             <p class="text-[10px] uppercase font-semibold text-slate-400 block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'REMAINING PROJECT BALANCE' : 'SISA SALDO PROYEK' }}</p>
             <p class="text-sm font-bold text-rose-400 mt-0.5 block">{{ format_currency($remainingBudget) }}</p>
@@ -42,14 +42,14 @@
         <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Budgeted across ' . $projects->where('status', 'aktif')->count() . ' active projects' : 'Dianggarkan dalam ' . $projects->where('status', 'aktif')->count() . ' proyek aktif' }}</p>
     </div>
 
-    <!-- Card 2: Total Pemasukan -->
+    <!-- Budget realization card -->
     <div class="app-card bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'BUDGET REALIZATION' : 'REALISASI PENYERAPAN' }}</p>
         <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-3">{{ format_currency($totalSpent) }}</p>
         <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? $persentaseRealisasi . ' of total ceiling' : $persentaseRealisasi . ' dari total pagu' }}</p>
     </div>
 
-    <!-- Card 3: Total Pengeluaran -->
+    <!-- Remaining project balance card -->
     <div class="app-card bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'REMAINING PROJECT BALANCE' : 'SISA SALDO PROYEK' }}</p>
         <p class="text-2xl font-bold text-orange-500 dark:text-orange-400 mt-3">{{ format_currency($remainingBudget) }}</p>
@@ -57,7 +57,7 @@
     </div>
 </div>
 
-{{-- DAFTAR PROYEK --}}
+{{-- PROJECT LIST --}}
 <div class="app-card bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
     <div class="flex items-center justify-between mb-5">
         <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Active Projects & Absorption' : 'Daftar Proyek Aktif & Penyerapan' }}</h2>
@@ -66,7 +66,7 @@
                 type="button"
                 onclick="toggleHapusMode()"
                 id="btnHapusProyek"
-                title="Hapus Proyek"
+                title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete Projects' : 'Hapus Proyek' }}"
                 data-label-delete="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete' : 'Hapus' }}"
                 data-label-delete-selected="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete Selected' : 'Hapus Terpilih' }}"
                 data-confirm-delete="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete :count selected project(s)?' : 'Hapus :count proyek terpilih?' }}"
@@ -77,30 +77,15 @@
                 </svg>
                 {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Delete' : 'Hapus' }}
             </button>
-            <button onclick="openProyekModal()" class="
-            /* --- Tampilan Mobile (Floating / Melayang) --- */
-                                    fixed bottom-20 right-10 z-50 
-                                    w-12 h-12 rounded-full 
-                                    flex items-center justify-center 
-                                    bg-blue-600 hover:bg-blue-500 
-                                    shadow-xl shadow-blue-600/40 border border-blue-400/30 
-                                    active:scale-95 transition-all
-                                    
-                                    /* --- Tampilan Desktop (Normal / In-line) --- */
-                                    sm:static sm:z-auto 
-                                    sm:w-auto sm:h-auto sm:rounded-lg 
-                                    sm:inline-flex sm:gap-2 
-                                    sm:bg-slate-950 dark:sm:bg-blue-600 
-                                    sm:hover:bg-slate-800 dark:sm:hover:bg-blue-700 
-                                    sm:shadow-none sm:border-none 
-                                    sm:px-4 sm:py-2 
-                                    
-                                    /* --- Text & Utility --- */
-                                    text-white text-sm font-medium">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <button
+                type="button"
+                onclick="openProyekModal()"
+                class="fixed bottom-20 right-4 sm:right-6 z-50 w-12 h-12 rounded-full flex items-center justify-center bg-blue-600 hover:bg-blue-500 shadow-xl shadow-blue-600/40 border border-blue-400/30 active:scale-95 transition-all sm:static sm:z-auto sm:w-auto sm:h-auto sm:rounded-lg sm:inline-flex sm:gap-2 sm:bg-slate-950 dark:sm:bg-blue-600 sm:hover:bg-slate-800 dark:sm:hover:bg-blue-700 sm:shadow-none sm:border-none sm:px-4 sm:py-2 text-white text-sm font-medium shrink-0"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                 </svg>
-                <spa class="hidden sm:inline">
+                <span class="hidden sm:inline whitespace-nowrap">
                     {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Initiate Project' : 'Inisiasi Proyek' }}
                 </span>
             </button>
@@ -114,10 +99,16 @@
                     <input type="checkbox" name="proyek_ids[]" value="{{ $project->id }}" class="proyek-checkbox rounded border-slate-300">
                 </div>
                 <div class="flex justify-between items-center gap-2">
-                    <p class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{{ $project->nama_proyek }}</p>
                     <button
                         type="button"
-                        title="Edit Proyek"
+                        onclick="openProyekDetail({{ $project->id }})"
+                        title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'View project details' : 'Lihat detail proyek' }}"
+                        aria-label="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'View details for ' . $project->nama_proyek : 'Lihat detail ' . $project->nama_proyek }}"
+                        class="text-sm font-semibold text-slate-800 dark:text-slate-100 text-left truncate cursor-pointer"
+                    >{{ $project->nama_proyek }}</button>
+                    <button
+                        type="button"
+                        title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Edit Project' : 'Edit Proyek' }}"
                         onclick="editProyek({{ $project->id }})"
                         class="w-7 h-7 flex items-center justify-center rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors shrink-0"
                     >
@@ -126,7 +117,7 @@
                         </svg>
                     </button>
                 </div>
-                <p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-4 truncate">{{ $project->deskripsi ?: 'Tidak ada deskripsi.' }}</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-4 truncate">{{ $project->deskripsi ?: (($appSettings->bahasa ?? 'id') === 'en' ? 'No description.' : 'Tidak ada deskripsi.') }}</p>
 
                 <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
                     <span>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Absorption' : 'Penyerapan' }}</span>
@@ -154,6 +145,7 @@
 </div>
 
 @include('proyek.create')
+@include('proyek.detail')
 
 <form id="deleteProyekForm" method="POST" action="{{ route('proyek.destroy') }}" class="hidden">
     @csrf

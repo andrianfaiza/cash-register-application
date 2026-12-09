@@ -320,25 +320,58 @@ class KasController extends Controller
     public function projects(): View
     {
         $projects = Project::query()
-            ->withSum(['transactions as spent' => fn ($query) => $query->where('tipe', 'keluar')->where('status', 'Sukses')], 'nominal')
+            ->withSum([
+                'transactions as spent' => fn ($query) => $query
+                    ->where('tipe', 'keluar')
+                    ->where('status', 'Sukses'),
+            ], 'nominal')
+            ->with([
+                'projectLead:id,name',
+                'transactions' => fn ($query) => $query
+                    ->select(['id', 'proyek_id', 'tanggal', 'tipe', 'nominal', 'kategori', 'status'])
+                    ->latest('tanggal')
+                    ->latest('id'),
+            ])
             ->latest()
             ->get();
         $totalBudget = $projects->sum('pagu_anggaran');
         $totalSpent = $projects->sum('spent');
+        $projectData = $projects->map(function (Project $project): array {
+            $remainingBudget = max(0, $project->pagu_anggaran - $project->spent);
+
+            return [
+                'id' => $project->id,
+                'nama_proyek' => $project->nama_proyek,
+                'kategori_proyek' => $project->kategori_proyek,
+                'deskripsi' => $project->deskripsi,
+                'pagu_anggaran' => $project->pagu_anggaran,
+                'tanggal_mulai' => $project->tanggal_mulai?->format('Y-m-d'),
+                'tanggal_selesai' => $project->tanggal_selesai?->format('Y-m-d'),
+                'tanggal_mulai_display' => $project->tanggal_mulai?->format('j/n/Y'),
+                'tanggal_selesai_display' => $project->tanggal_selesai?->format('j/n/Y'),
+                'project_lead_id' => $project->project_lead_id,
+                'project_lead' => $project->projectLead?->name,
+                'departemen' => $project->departemen ?? [],
+                'budget_display' => format_currency($project->pagu_anggaran),
+                'spent_display' => format_currency($project->spent),
+                'remaining_budget_display' => format_currency($remainingBudget),
+                'progress' => $project->progress,
+                'transactions' => $project->transactions->map(fn (Transaction $transaction) => [
+                    'id' => $transaction->id,
+                    'tanggal' => $transaction->tanggal->format('Y-m-d'),
+                    'tanggal_display' => $transaction->tanggal->format('j/n/Y'),
+                    'tipe' => $transaction->tipe,
+                    'nominal' => $transaction->nominal,
+                    'nominal_display' => format_currency($transaction->nominal),
+                    'kategori' => $transaction->kategori,
+                    'status' => $transaction->status,
+                ])->values(),
+            ];
+        })->values();
 
         return view('proyek.index', [
             'projects' => $projects,
-            'proyekData' => $projects->map(fn (Project $p) => [
-                'id' => $p->id,
-                'nama_proyek' => $p->nama_proyek,
-                'kategori_proyek' => $p->kategori_proyek,
-                'deskripsi' => $p->deskripsi,
-                'pagu_anggaran' => $p->pagu_anggaran,
-                'tanggal_mulai' => $p->tanggal_mulai?->format('Y-m-d'),
-                'tanggal_selesai' => $p->tanggal_selesai?->format('Y-m-d'),
-                'project_lead_id' => $p->project_lead_id,
-                'departemen' => $p->departemen ?? [],
-            ])->values(),
+            'proyekData' => $projectData,
             'users' => User::query()->orderBy('name')->get(['id', 'name']),
             'totalBudget' => $totalBudget,
             'totalSpent' => $totalSpent,
@@ -381,16 +414,19 @@ class KasController extends Controller
             'kategori_proyek' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
             'pagu_anggaran' => ['required', 'integer', 'min:0'],
-            'tanggal_mulai' => ['nullable', 'date'],
-            'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
+            'tanggal_mulai' => ['nullable', 'date_format:Y-m-d'],
+            'tanggal_selesai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
             'project_lead_id' => ['nullable', 'integer', 'exists:users,id'],
             'departemen' => ['nullable', 'array'],
             'departemen.*' => ['string', 'max:100'],
-        ]);
+        ], $this->projectValidationMessages());
 
         Project::create($data);
 
-        return redirect()->route('proyek')->with('success', 'Proyek berhasil dibuat.');
+        return redirect()->route('proyek')->with(
+            'success',
+            (get_app_settings()->bahasa ?? 'id') === 'en' ? 'Project created successfully.' : 'Proyek berhasil dibuat.'
+        );
     }
 
     public function updateProject(Request $request, Project $project): RedirectResponse
@@ -400,16 +436,19 @@ class KasController extends Controller
             'kategori_proyek' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
             'pagu_anggaran' => ['required', 'integer', 'min:0'],
-            'tanggal_mulai' => ['nullable', 'date'],
-            'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
+            'tanggal_mulai' => ['nullable', 'date_format:Y-m-d'],
+            'tanggal_selesai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
             'project_lead_id' => ['nullable', 'integer', 'exists:users,id'],
             'departemen' => ['nullable', 'array'],
             'departemen.*' => ['string', 'max:100'],
-        ]);
+        ], $this->projectValidationMessages());
 
         $project->update($data);
 
-        return redirect()->route('proyek')->with('success', 'Proyek berhasil diperbarui.');
+        return redirect()->route('proyek')->with(
+            'success',
+            (get_app_settings()->bahasa ?? 'id') === 'en' ? 'Project updated successfully.' : 'Proyek berhasil diperbarui.'
+        );
     }
 
     public function destroyProjects(Request $request): RedirectResponse
@@ -422,6 +461,58 @@ class KasController extends Controller
         Project::query()->whereIn('id', $request->input('ids'))->delete();
 
         return redirect()->route('proyek')->with('success', count($request->input('ids')).' proyek berhasil dihapus.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function projectValidationMessages(): array
+    {
+        if ((get_app_settings()->bahasa ?? 'id') === 'en') {
+            return [
+                'nama_proyek.required' => 'The project name is required.',
+                'nama_proyek.string' => 'The project name must be text.',
+                'nama_proyek.max' => 'The project name may not exceed :max characters.',
+                'kategori_proyek.required' => 'Please select a project category.',
+                'kategori_proyek.string' => 'The project category must be text.',
+                'kategori_proyek.max' => 'The project category may not exceed :max characters.',
+                'deskripsi.string' => 'The project description must be text.',
+                'deskripsi.max' => 'The project description may not exceed :max characters.',
+                'pagu_anggaran.required' => 'The project budget is required.',
+                'pagu_anggaran.integer' => 'The project budget must be a whole number.',
+                'pagu_anggaran.min' => 'The project budget must be at least :min.',
+                'tanggal_mulai.date_format' => 'The start date must use the YYYY-MM-DD format.',
+                'tanggal_selesai.date_format' => 'The end date must use the YYYY-MM-DD format.',
+                'tanggal_selesai.after_or_equal' => 'The end date must be on or after the start date.',
+                'project_lead_id.integer' => 'The selected project lead is invalid.',
+                'project_lead_id.exists' => 'The selected project lead is invalid.',
+                'departemen.array' => 'Departments must be provided as a list.',
+                'departemen.*.string' => 'Each department must be text.',
+                'departemen.*.max' => 'Each department may not exceed :max characters.',
+            ];
+        }
+
+        return [
+            'nama_proyek.required' => 'Nama proyek wajib diisi.',
+            'nama_proyek.string' => 'Nama proyek harus berupa teks.',
+            'nama_proyek.max' => 'Nama proyek maksimal :max karakter.',
+            'kategori_proyek.required' => 'Kategori proyek wajib dipilih.',
+            'kategori_proyek.string' => 'Kategori proyek harus berupa teks.',
+            'kategori_proyek.max' => 'Kategori proyek maksimal :max karakter.',
+            'deskripsi.string' => 'Deskripsi proyek harus berupa teks.',
+            'deskripsi.max' => 'Deskripsi proyek maksimal :max karakter.',
+            'pagu_anggaran.required' => 'Pagu anggaran wajib diisi.',
+            'pagu_anggaran.integer' => 'Pagu anggaran harus berupa bilangan bulat.',
+            'pagu_anggaran.min' => 'Pagu anggaran minimal :min.',
+            'tanggal_mulai.date_format' => 'Tanggal mulai harus menggunakan format YYYY-MM-DD.',
+            'tanggal_selesai.date_format' => 'Tanggal selesai harus menggunakan format YYYY-MM-DD.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'project_lead_id.integer' => 'Penanggung jawab yang dipilih tidak valid.',
+            'project_lead_id.exists' => 'Penanggung jawab yang dipilih tidak ditemukan.',
+            'departemen.array' => 'Departemen harus dikirim dalam bentuk daftar.',
+            'departemen.*.string' => 'Setiap departemen harus berupa teks.',
+            'departemen.*.max' => 'Setiap departemen maksimal :max karakter.',
+        ];
     }
 
     public function settings(): View

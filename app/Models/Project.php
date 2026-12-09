@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -47,6 +48,14 @@ class Project extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class, 'proyek_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function projectLead(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'project_lead_id');
     }
 
     /**
