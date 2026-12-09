@@ -384,8 +384,10 @@ class KasController extends Controller
 
     public function reports(): View
     {
-        $start = now()->startOfMonth();
-        $end = now()->endOfMonth();
+        $asOf = global_filter_date();
+        $start = $asOf->copy()->startOfMonth();
+        $end = $asOf->copy()->endOfMonth();
+
         $periodTransactions = Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses')->get();
         $maxFlow = max(1, $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->map(fn ($items) => abs($items->sum(fn ($item) => $item->tipe === 'masuk' ? $item->nominal : -$item->nominal)))->max() ?: 1);
         $flux = $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->sortKeys()->map(function ($items, $date) use ($maxFlow) {
