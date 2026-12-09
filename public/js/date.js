@@ -1,61 +1,120 @@
-document.addEventListener('livewire:navigated', function() {
-    const settings = window.__APP_SETTINGS__ || { bahasa: 'id', format_tanggal: 'dd/mm/yyyy' };
-    const isEnglish = settings.bahasa === 'en';
-    const localeCode = isEnglish ? 'en-US' : 'id-ID';
+// Global date filter for the topbar calendar.
+// The server is the source of truth: the selected date is kept in the URL
+// (?date=YYYY-MM-DD) and in the session, and every change triggers a real
+// navigation so controllers can filter their queries.
+(function () {
+    function appSettings() {
+        return window.__APP_SETTINGS__ || {};
+    }
 
-    const now = new Date();
+    function currentLanguage() {
+        return (appSettings().bahasa || 'id') === 'en' ? 'en' : 'id';
+    }
 
-    // 1. Format tanggal Topbar
-    function formatTopbarDate(d) {
-        if (settings.format_tanggal === 'yyyy-mm-dd') {
-            const yyyy = d.getFullYear();
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            return `${yyyy}-${mm}-${dd}`;
-        } else if (settings.format_tanggal === 'dd/mm/yyyy') {
-            const yyyy = d.getFullYear();
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            return `${dd}/${mm}/${yyyy}`;
-        } else {
-            return d.toLocaleDateString(localeCode, {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric'
-            });
+    function formatDisplayDate(value) {
+        const date = value instanceof Date
+            ? value
+            : new Date(String(value) + 'T00:00:00');
+
+        if (Number.isNaN(date.getTime())) {
+            return '';
+        }
+
+        // Topbar uses the compact day/month/year format (9/12/2026).
+        return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+    }
+
+    function clampCalendarToViewport(calendar) {
+        if (!calendar) {
+            return;
+        }
+
+        const margin = 8;
+        const rect = calendar.getBoundingClientRect();
+
+        if (!rect.width) {
+            return;
+        }
+
+        const currentLeft = parseFloat(calendar.style.left) || 0;
+        const overflowRight = rect.right - (window.innerWidth - margin);
+        const overflowLeft = margin - rect.left;
+
+        if (overflowRight > 0) {
+            calendar.style.left = `${currentLeft - overflowRight}px`;
+            calendar.style.right = 'auto';
+        } else if (overflowLeft > 0) {
+            calendar.style.left = `${currentLeft + overflowLeft}px`;
+            calendar.style.right = 'auto';
         }
     }
 
-    const calendarTextEl = document.getElementById('calendarText');
-    if (calendarTextEl) {
-        calendarTextEl.textContent = formatTopbarDate(now);
+    function isoDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+
+        return `${year}-${month}-${day}`;
     }
 
-    // 2. Inisialisasi Kalender Flatpickr pada Tombol Topbar
-    const btnCalendar = document.getElementById('btnCalendar');
-    if (btnCalendar && typeof flatpickr !== 'undefined') {
-        const flatpickrFormat = settings.format_tanggal === 'yyyy-mm-dd' ? 'Y-m-d' : 'd/m/Y';
-        flatpickr("#btnCalendar", {
-            locale: isEnglish ? "default" : "id",
-            defaultDate: now,
-            dateFormat: flatpickrFormat,
-            onChange: function(selectedDates) {
-                if (selectedDates.length > 0 && calendarTextEl) {
-                    calendarTextEl.textContent = formatTopbarDate(selectedDates[0]);
-                }
+    function navigateToDate(value) {
+        const url = new URL(window.location.href);
+
+        if (value) {
+            if (url.searchParams.get('date') === value) {
+                return;
             }
-        });
+
+            url.searchParams.set('date', value);
+        } else {
+            if (!url.searchParams.has('date')) {
+                return;
+            }
+
+            url.searchParams.delete('date');
+        }
+
+        // Full navigation keeps server-side filters and the session in sync.
+        if (window.Turbo && typeof window.Turbo.visit === 'function') {
+            window.Turbo.visit(url.toString());
+        } else {
+            window.location.assign(url.toString());
+        }
     }
 
-    // 3. Salam / Greeting sesuai Bahasa
-    function updateGreeting() {
-        const hour = new Date().getHours();
-        const greetingElement = document.getElementById('greetingText');
-        const name = greetingElement.dataset.userName || 'Guest'
-        // const name =  {{ auth()->user()?->name ?? 'Pengguna' }};
-        if (!greetingElement) return;
+    function resetToToday(instance) {
+        const today = new Date();
+        const value = isoDate(today);
+        const label = document.getElementById('calendarText');
 
-        let greeting = '';
+        if (label) {
+            label.textContent = formatDisplayDate(today);
+        }
+
+        const button = document.getElementById('btnCalendar');
+        if (button) {
+            button.dataset.selectedDate = value;
+        }
+
+        if (instance) {
+            instance.setDate(today, false);
+            instance.close();
+        }
+
+        navigateToDate(value);
+    }
+
+    function updateGreeting() {
+        const greetingElement = document.getElementById('greetingText');
+        if (!greetingElement) {
+            return;
+        }
+
+        const isEnglish = currentLanguage() === 'en';
+        const hour = new Date().getHours();
+        const name = greetingElement.dataset.userName || 'Guest';
+        let greeting;
+
         if (isEnglish) {
             if (hour >= 3 && hour < 12) {
                 greeting = 'Good Morning';
@@ -78,8 +137,113 @@ document.addEventListener('livewire:navigated', function() {
             }
         }
 
-        greetingElement.textContent = greeting + ', ' + name;
+        greetingElement.textContent = `${greeting}, ${name}`;
     }
 
-    updateGreeting();
-});
+    function initDatePicker() {
+        const button = document.getElementById('btnCalendar');
+        if (!button) {
+            return;
+        }
+
+        const language = button.dataset.locale === 'en' ? 'en' : currentLanguage();
+        const isEnglish = language === 'en';
+        const selected = button.dataset.selectedDate || isoDate(new Date());
+        const label = document.getElementById('calendarText');
+
+        if (label) {
+            label.textContent = formatDisplayDate(selected);
+        }
+
+        if (typeof flatpickr === 'undefined' || typeof flatpickr !== 'function') {
+            return;
+        }
+
+        if (button._flatpickr) {
+            button._flatpickr.setDate(selected, false);
+            button.dataset.datePickerInitialized = 'true';
+            return;
+        }
+
+        if (button.dataset.datePickerInitialized === 'true') {
+            return;
+        }
+
+        flatpickr(button, {
+            locale: language,
+            defaultDate: selected,
+            dateFormat: 'Y-m-d',
+            ariaDateFormat: 'd/m/Y',
+            maxDate: 'today',
+            allowInput: false,
+            onChange: function (selectedDates, dateStr) {
+                if (!selectedDates.length) {
+                    return;
+                }
+
+                if (label) {
+                    label.textContent = formatDisplayDate(selectedDates[0]);
+                }
+
+                button.dataset.selectedDate = dateStr;
+                navigateToDate(dateStr);
+            },
+            onOpen: function (_, __, instance) {
+                requestAnimationFrame(function () {
+                    clampCalendarToViewport(instance.calendarContainer);
+                });
+            },
+            onReady: function (_, __, instance) {
+                if (instance.calendarContainer.querySelector('.flatpickr-today-footer')) {
+                    return;
+                }
+
+                const footer = document.createElement('div');
+                footer.className = 'flatpickr-today-footer';
+
+                const todayButton = document.createElement('button');
+                todayButton.type = 'button';
+                todayButton.className = 'flatpickr-today-btn';
+                todayButton.textContent = isEnglish ? 'Today' : 'Hari Ini';
+                todayButton.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    resetToToday(instance);
+                });
+
+                footer.appendChild(todayButton);
+                instance.calendarContainer.appendChild(footer);
+            },
+        });
+        button.dataset.datePickerInitialized = 'true';
+    }
+
+    function init() {
+        initDatePicker();
+        updateGreeting();
+    }
+
+    // Keep repeated navigation events from registering duplicate listeners or picker instances.
+    if (window.__dateFilterInitialized) {
+        init();
+        return;
+    }
+
+    window.__dateFilterInitialized = true;
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init, { once: true });
+    } else {
+        init();
+    }
+
+    document.addEventListener('livewire:navigated', init);
+    document.addEventListener('turbo:load', init);
+    document.addEventListener('turbo:before-cache', function () {
+        const button = document.getElementById('btnCalendar');
+        if (button && button._flatpickr) {
+            button._flatpickr.destroy();
+            delete button.dataset.datePickerInitialized;
+        }
+    });
+})();

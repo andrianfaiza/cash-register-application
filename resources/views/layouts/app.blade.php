@@ -7,6 +7,7 @@
     <title>@yield('title')</title>
 	@vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script>
         window.__APP_SETTINGS__ = {
             bahasa: "{{ $appSettings->bahasa ?? 'id' }}",
@@ -105,8 +106,8 @@
         }
 
         /*
-         * Ruang ekstra di bawah konten mobile agar tidak tertutup
-         * bottom navigation (termasuk safe area iPhone / Android gesture).
+         * Extra mobile bottom padding keeps content clear of the bottom
+         * navigation and device safe areas.
          */
         #appContent {
             padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
@@ -131,13 +132,240 @@
                 transition-duration: .01ms !important;
             }
         }
+
+        /* Today button inside the topbar calendar. */
+        .flatpickr-calendar .flatpickr-today-footer {
+            display: flex;
+            justify-content: flex-end;
+            padding: .5rem .65rem;
+            border-top: 1px solid #e2e8f0;
+            background: #fff;
+        }
+
+        .dark .flatpickr-calendar .flatpickr-today-footer {
+            border-color: #1e293b;
+            background: #0f172a;
+        }
+
+        .flatpickr-calendar .flatpickr-today-btn {
+            border: 0;
+            border-radius: .375rem;
+            background: #0f172a;
+            color: #fff;
+            cursor: pointer;
+            font-size: .75rem;
+            font-weight: 600;
+            padding: .35rem .75rem;
+        }
+
+        .flatpickr-calendar .flatpickr-today-btn:hover {
+            background: #1e293b;
+        }
+
+        /* Dashboard cashflow chart period tabs. */
+        .chart-period-btn[data-active="true"] {
+            background: #0f172a;
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .18);
+        }
+
+        .dark .chart-period-btn[data-active="true"] {
+            background: #2563eb;
+            color: #fff;
+        }
+
+        /*
+         * Flatpickr (topbar date picker) theme. The default stylesheet is light
+         * only, so explicitly mirror the app surfaces for both themes.
+         */
+        .flatpickr-calendar {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: .75rem;
+            box-shadow: 0 20px 40px -24px rgb(15 23 42 / .35);
+            color: #0f172a;
+            max-width: calc(100vw - 1rem);
+            overflow: hidden;
+        }
+
+        .flatpickr-calendar.arrowTop:before { border-bottom-color: #e2e8f0; }
+        .flatpickr-calendar.arrowTop:after { border-bottom-color: #fff; }
+        .flatpickr-calendar.arrowBottom:before { border-top-color: #e2e8f0; }
+        .flatpickr-calendar.arrowBottom:after { border-top-color: #fff; }
+
+        .flatpickr-months .flatpickr-month,
+        .flatpickr-current-month .flatpickr-monthDropdown-months,
+        .flatpickr-current-month input.cur-year {
+            color: #0f172a;
+            fill: #0f172a;
+        }
+
+        .flatpickr-current-month .flatpickr-monthDropdown-months { background: #fff; }
+
+        .flatpickr-months .flatpickr-prev-month,
+        .flatpickr-months .flatpickr-next-month {
+            color: #64748b;
+            fill: #64748b;
+        }
+
+        .flatpickr-months .flatpickr-prev-month:hover svg,
+        .flatpickr-months .flatpickr-next-month:hover svg { fill: #0f172a; }
+
+        span.flatpickr-weekday { color: #94a3b8; }
+
+        .flatpickr-day {
+            border-radius: .5rem;
+            color: #334155;
+        }
+
+        .flatpickr-day:hover,
+        .flatpickr-day.prevMonthDay:hover,
+        .flatpickr-day.nextMonthDay:hover,
+        .flatpickr-day:focus {
+            background: #f1f5f9;
+            border-color: #f1f5f9;
+        }
+
+        .flatpickr-day.today { border-color: #2563eb; }
+
+        .flatpickr-day.today:hover,
+        .flatpickr-day.today:focus {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
+        }
+
+        .flatpickr-day.selected,
+        .flatpickr-day.startRange,
+        .flatpickr-day.endRange,
+        .flatpickr-day.selected:hover,
+        .flatpickr-day.startRange:hover,
+        .flatpickr-day.endRange:hover {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
+        }
+
+        .flatpickr-day.flatpickr-disabled,
+        .flatpickr-day.prevMonthDay,
+        .flatpickr-day.nextMonthDay { color: #cbd5e1; }
+
+        .flatpickr-day.inRange {
+            background: #eff6ff;
+            border-color: #eff6ff;
+            box-shadow: -5px 0 0 #eff6ff, 5px 0 0 #eff6ff;
+        }
+
+        .dark .flatpickr-calendar {
+            background: #0f172a;
+            border-color: #1e293b;
+            box-shadow: 0 24px 48px -24px rgb(0 0 0 / .8);
+            color: #e2e8f0;
+        }
+
+        .dark .flatpickr-calendar.arrowTop:before { border-bottom-color: #1e293b; }
+        .dark .flatpickr-calendar.arrowTop:after { border-bottom-color: #0f172a; }
+        .dark .flatpickr-calendar.arrowBottom:before { border-top-color: #1e293b; }
+        .dark .flatpickr-calendar.arrowBottom:after { border-top-color: #0f172a; }
+
+        .dark .flatpickr-months .flatpickr-month,
+        .dark .flatpickr-current-month .flatpickr-monthDropdown-months,
+        .dark .flatpickr-current-month input.cur-year {
+            color: #e2e8f0;
+            fill: #e2e8f0;
+        }
+
+        .dark .flatpickr-current-month .flatpickr-monthDropdown-months { background: #0f172a; }
+
+        .dark .flatpickr-months .flatpickr-prev-month,
+        .dark .flatpickr-months .flatpickr-next-month {
+            color: #94a3b8;
+            fill: #94a3b8;
+        }
+
+        .dark .flatpickr-months .flatpickr-prev-month:hover svg,
+        .dark .flatpickr-months .flatpickr-next-month:hover svg { fill: #e2e8f0; }
+
+        .dark span.flatpickr-weekday { color: #64748b; }
+
+        .dark .flatpickr-day { color: #cbd5e1; }
+
+        .dark .flatpickr-day:hover,
+        .dark .flatpickr-day.prevMonthDay:hover,
+        .dark .flatpickr-day.nextMonthDay:hover,
+        .dark .flatpickr-day:focus {
+            background: #1e293b;
+            border-color: #1e293b;
+        }
+
+        .dark .flatpickr-day.today { border-color: #3b82f6; }
+
+        .dark .flatpickr-day.today:hover,
+        .dark .flatpickr-day.today:focus {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
+        }
+
+        .dark .flatpickr-day.selected,
+        .dark .flatpickr-day.startRange,
+        .dark .flatpickr-day.endRange,
+        .dark .flatpickr-day.selected:hover,
+        .dark .flatpickr-day.startRange:hover,
+        .dark .flatpickr-day.endRange:hover {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
+        }
+
+        .dark .flatpickr-day.flatpickr-disabled,
+        .dark .flatpickr-day.prevMonthDay,
+        .dark .flatpickr-day.nextMonthDay { color: #475569; }
+
+        .dark .flatpickr-day.inRange {
+            background: #172554;
+            border-color: #172554;
+            box-shadow: -5px 0 0 #172554, 5px 0 0 #172554;
+        }
+
+        .dark .flatpickr-calendar .flatpickr-today-btn { background: #2563eb; }
+        .dark .flatpickr-calendar .flatpickr-today-btn:hover { background: #1d4ed8; }
+
+        .dark select,
+        .dark input[type="date"],
+        .dark input[type="datetime-local"],
+        .dark input[type="time"] {
+            color-scheme: dark;
+        }
+
+        html:not(.dark) input[type="date"],
+        html:not(.dark) input[type="datetime-local"],
+        html:not(.dark) input[type="time"] {
+            color-scheme: light;
+        }
+
+        @media (max-width: 380px) {
+            .flatpickr-calendar,
+            .flatpickr-calendar .flatpickr-days,
+            .flatpickr-calendar .dayContainer {
+                width: calc(100vw - 1rem) !important;
+                min-width: 0;
+                max-width: calc(100vw - 1rem);
+            }
+
+            .flatpickr-calendar .flatpickr-day {
+                max-width: none;
+                flex-basis: 14.2857%;
+                font-size: .75rem;
+            }
+        }
     </style>
     <script src="{{ asset('js/profile.js') }}"></script>
     <script src="{{ asset('js/date.js') }}"></script>
+    <script src="{{ asset('js/search.js') }}"></script>
     <script src="{{ asset('js/notification.js') }}"></script>
     <script src="{{ asset('js/settings.js') }}"></script>
     
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -211,7 +439,12 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
                 </svg>
             </span>
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari transaksi, proyek..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input id="mobileSearchInput" type="text" name="q" value="{{ request('q') }}" placeholder="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Search transactions, projects...' : 'Cari transaksi, proyek...' }}" class="w-full pl-9 pr-16 py-2 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button id="mobileSearchClear" type="button" aria-label="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Clear search' : 'Bersihkan pencarian' }}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Clear search' : 'Bersihkan pencarian' }}" class="absolute inset-y-0 right-9 hidden items-center pr-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
             <button type="button" onclick="toggleSearchBar()" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />

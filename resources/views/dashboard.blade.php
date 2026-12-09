@@ -10,12 +10,12 @@
     <h1 id="greetingText" data-user-name="{{ auth()->user()->name ?? 'Guest' }}" class="text-lg font-bold"></h1>
 </div>
 <!-- ======================================================== -->
-<!-- 1. TAMPILAN KHUSUS MOBILE (Muncul di Layar HP saja)       -->
+<!-- 1. MOBILE-ONLY LAYOUT                                      -->
 <!-- ======================================================== -->
 <div class="block lg:hidden mb-6">
-<!-- Card Utama Warna Gelap/Biru -->
+<!-- Main dark summary card -->
 <div class="dashboard-card dashboard-enter bg-slate-900 text-white rounded-2xl p-5 shadow-lg">
-    <!-- Saldo Utama (Di Atas) -->
+    <!-- Main balance -->
     <div class="mb-5">
         <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Total Consolidated Balance' : 'Total Saldo Konsolidasi' }}</span>
         <h2 class="text-2xl font-bold mt-1">{{ format_currency($saldoKonsolidasi) }}</h2>
@@ -24,16 +24,16 @@
         </p>
     </div>
 
-    <!-- 2 Box di Dalam (Pemasukan & Pengeluaran) -->
+    <!-- Income and expense summary -->
     <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-800">
-        <!-- Box Pemasukan -->
+        <!-- Income summary -->
         <div class="dashboard-card dashboard-enter bg-slate-800/60 rounded-xl p-3 border border-slate-700/50" style="--motion-delay: 70ms">
             <span class="text-[10px] uppercase font-semibold text-slate-400 block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Total Income' : 'Total Pemasukan' }}</span>
             <span class="text-sm font-bold text-emerald-400 mt-0.5 block">{{ format_currency($pemasukan) }}</span>
             <span class="text-[9px] text-slate-400 block mt-0.5">{{ $jumlahTransaksiMasuk }} {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'transactions' : 'transaksi' }}</span>
         </div>
 
-        <!-- Box Pengeluaran -->
+        <!-- Expense summary -->
         <div class="dashboard-card dashboard-enter bg-slate-800/60 rounded-xl p-3 border border-slate-700/50" style="--motion-delay: 140ms">
             <span class="text-[10px] uppercase font-semibold text-slate-400 block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Total Expense' : 'Total Pengeluaran' }}</span>
             <span class="text-sm font-bold text-rose-400 mt-0.5 block">{{ format_currency($pengeluaran) }}</span>
@@ -43,7 +43,7 @@
 </div>
 </div>
 <div class="hidden lg:grid grid-cols-1 md:grid-cols-3 gap-5">
-    <!-- Card 1: Saldo Utama -->
+    <!-- Card 1: Main balance -->
     <div class="dashboard-card dashboard-enter bg-slate-900 text-white rounded-2xl p-6 shadow-sm border border-slate-800 flex flex-col justify-between" style="--motion-delay: 0ms">
         <p class="text-xs font-semibold text-orange-500 tracking-wide">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TOTAL CONSOLIDATED BALANCE' : 'TOTAL SALDO KONSOLIDASI' }}</p>
         <p class="text-2xl font-bold mt-3">{{ format_currency($saldoKonsolidasi) }}</p>
@@ -53,14 +53,14 @@
         </p>
     </div>
 
-    <!-- Card 2: Total Pemasukan -->
+    <!-- Card 2: Total income -->
     <div class="dashboard-card dashboard-enter bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between" style="--motion-delay: 70ms">
         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TOTAL INCOME' : 'TOTAL PEMASUKAN' }}</p>
         <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-3">{{ format_currency($pemasukan) }}</p>
         <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'From ' . $jumlahTransaksiMasuk . ' successful transactions' : 'Dari ' . $jumlahTransaksiMasuk . ' transaksi sukses' }}</p>
     </div>
 
-    <!-- Card 3: Total Pengeluaran -->
+    <!-- Card 3: Total expense -->
     <div class="dashboard-card dashboard-enter bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between" style="--motion-delay: 140ms">
         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'TOTAL EXPENSE' : 'TOTAL PENGELUARAN' }}</p>
         <p class="text-2xl font-bold text-red-500 dark:text-red-400 mt-3">{{ format_currency($pengeluaran) }}</p>
@@ -72,16 +72,23 @@
 {{-- CHARTS ROW (Weekly Trend 62% + Project Doughnut Gauge 38%) --}}
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-    {{-- Tren Arus Kas Mingguan (Left 60%-65%) --}}
+    {{-- Cashflow trend (left 60%-65%) --}}
     <div class="dashboard-card chart-enter lg:col-span-8 xl:col-span-8 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 flex flex-col justify-between" style="--motion-delay: 70ms">
-        <div class="flex items-center justify-between mb-4">
-            <div>
-                <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Weekly Cashflow Trend' : 'Tren Arus Kas Mingguan' }}</h2>
-                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Comparison of income & expense over 5 weeks' : 'Perbandingan arus kas masuk & keluar 5 minggu terakhir' }}</p>
+        <div class="flex flex-col gap-3 mb-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Cashflow Trend' : 'Tren Arus Kas' }}</h2>
+                    <p id="cashflowSubtitle" class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Weekly income and expense comparison' : 'Perbandingan arus kas masuk & keluar mingguan' }}</p>
+                </div>
+                <div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Income' : 'Pemasukan' }}</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Expense' : 'Pengeluaran' }}</span>
+                </div>
             </div>
-            <div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Income' : 'Pemasukan' }}</span>
-                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Expense' : 'Pengeluaran' }}</span>
+            <div class="inline-flex w-fit items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-0.5" role="tablist" aria-label="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Chart period' : 'Periode grafik' }}">
+                <button type="button" data-chart-period="daily" data-active="false" role="tab" class="chart-period-btn rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 transition">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Daily' : 'Harian' }}</button>
+                <button type="button" data-chart-period="weekly" data-active="true" role="tab" class="chart-period-btn rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 transition">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Weekly' : 'Mingguan' }}</button>
+                <button type="button" data-chart-period="monthly" data-active="false" role="tab" class="chart-period-btn rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 transition">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Monthly' : 'Bulanan' }}</button>
             </div>
         </div>
 
@@ -90,7 +97,7 @@
         </div>
     </div>
 
-    {{-- Alokasi & Progres Proyek (Right 35%-40% with Doughnut Central Gauge) --}}
+    {{-- Project allocation (right 35%-40% with doughnut central gauge) --}}
     <div class="lg:col-span-4 xl:col-span-4 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
         <div class="flex items-center justify-between mb-2">
             <div>
@@ -155,7 +162,7 @@
     </div>
 </div>
 
-{{-- TRANSAKSI TERBARU --}}
+{{-- RECENT TRANSACTIONS --}}
 <div class="dashboard-card bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800">
     <div class="flex items-center justify-between mb-4">
         <div>
@@ -185,8 +192,8 @@
                         <td class="py-3.5 text-orange-500 font-medium whitespace-nowrap text-xs">{{ ucfirst($transaction->kategori) }}</td>
                         <td class="py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap text-xs">{{ $transaction->project?->nama_proyek ?: 'Non-Proyek' }}</td>
                         <td class="py-3.5">
-                            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full {{ $transaction->status === 'Sukses' ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400' }}">
-                                {{ $transaction->status }}
+                            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full {{ $transaction->status === 'Sukses' ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400' : ($transaction->status === 'Pending' ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400' : 'bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-400') }}">
+                                {{ transaction_status_label($transaction->status) }}
                             </span>
                         </td>
                         <td class="py-3.5 text-right font-semibold whitespace-nowrap {{ $transaction->tipe === 'masuk' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400' }}">
@@ -207,8 +214,8 @@
             <div class="dashboard-card table-row-enter bg-slate-50 dark:bg-slate-800/40 rounded-lg p-3 border border-slate-100 dark:border-slate-800" style="--motion-delay: {{ min($loop->index * 30, 360) }}ms">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs text-slate-500 dark:text-slate-400">{{ format_app_date($transaction->tanggal) }}</span>
-                    <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full {{ $transaction->status === 'Sukses' ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400' }}">
-                        {{ $transaction->status }}
+                    <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full {{ $transaction->status === 'Sukses' ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400' : ($transaction->status === 'Pending' ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400' : 'bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-400') }}">
+                        {{ transaction_status_label($transaction->status) }}
                     </span>
                 </div>
                 <p class="font-medium text-slate-800 dark:text-slate-200 text-sm mb-1 truncate">{{ $transaction->deskripsi ?: 'Tanpa deskripsi' }}</p>
@@ -231,26 +238,65 @@
 
 <script>
     document.addEventListener('livewire:navigated', function () {
+        const settings = window.__APP_SETTINGS__ || {};
+        const isEnglish = (settings.bahasa || 'id') === 'en';
         const isDarkMode = document.documentElement.classList.contains('dark');
         const textColor = isDarkMode ? '#94a3b8' : '#64748b';
         const gridColor = isDarkMode ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.8)';
+        const currencySymbol = settings.mata_uang === 'usd' ? '$' : 'Rp';
+        const numberLocale = settings.mata_uang === 'usd' ? 'en-US' : 'id-ID';
 
-        // 1. Line Chart: Tren Arus Kas Mingguan
+        const formatFullCurrency = function (value) {
+            return currencySymbol + ' ' + new Intl.NumberFormat(numberLocale).format(Number(value) || 0);
+        };
+
+        const formatAxisCurrency = function (value) {
+            const numeric = Number(value);
+
+            if (!Number.isFinite(numeric) || numeric === 0) {
+                return currencySymbol + ' 0';
+            }
+
+            const compact = new Intl.NumberFormat(numberLocale, {
+                notation: 'compact',
+                compactDisplay: 'short',
+                maximumFractionDigits: 1,
+            }).format(numeric);
+
+            return currencySymbol + ' ' + compact;
+        };
+
+        const axisFallbackMax = currencySymbol === '$' ? 100 : 100000;
+        const suggestedMaxFor = function (series) {
+            const maxValue = Math.max(0, ...series.masuk, ...series.keluar);
+
+            return maxValue > 0 ? maxValue * 1.1 : axisFallbackMax;
+        };
+
+        // 1. Line chart: cashflow trend (daily, weekly, and monthly).
         const lineCtx = document.getElementById('weeklyCashflowChart');
         if (lineCtx) {
-            const weeksData = @json($weeks);
-            const labels = weeksData.map(w => w.label);
-            const masukData = weeksData.map(w => w.masuk);
-            const keluarData = weeksData.map(w => w.keluar);
+            if (lineCtx._cashflowChart) {
+                lineCtx._cashflowChart.destroy();
+            }
+
+            const chartPeriodData = @json($chartData);
+            const periodSubtitles = {
+                daily: isEnglish ? 'Daily income and expense' : 'Arus kas masuk & keluar harian',
+                weekly: isEnglish ? 'Weekly income and expense comparison' : 'Perbandingan arus kas masuk & keluar mingguan',
+                monthly: isEnglish ? 'Monthly income and expense comparison' : 'Perbandingan arus kas masuk & keluar bulanan',
+            };
+            const initialPeriod = 'weekly';
+            const initialSeries = chartPeriodData[initialPeriod];
 
             const lineChart = new Chart(lineCtx, {
                 type: 'line',
                 data: {
-                    labels: labels,
+                    labels: initialSeries.labels,
                     datasets: [
                         {
-                            label: 'Pemasukan',
-                            data: masukData,
+                            label: isEnglish ? 'Income' : 'Pemasukan',
+                            data: initialSeries.masuk,
                             borderColor: '#10b981',
                             backgroundColor: 'rgba(16, 185, 129, 0.12)',
                             borderWidth: 2.5,
@@ -265,8 +311,8 @@
                             pointHoverRadius: 7,
                         },
                         {
-                            label: 'Pengeluaran',
-                            data: keluarData,
+                            label: isEnglish ? 'Expense' : 'Pengeluaran',
+                            data: initialSeries.keluar,
                             borderColor: '#ef4444',
                             backgroundColor: 'rgba(239, 68, 68, 0.12)',
                             borderWidth: 2.5,
@@ -303,9 +349,7 @@
                             cornerRadius: 8,
                             callbacks: {
                                 label: function (context) {
-                                    const sym = (window.__APP_SETTINGS__ && window.__APP_SETTINGS__.mata_uang === 'usd') ? '$' : 'Rp';
-                                    const locale = (window.__APP_SETTINGS__ && window.__APP_SETTINGS__.mata_uang === 'usd') ? 'en-US' : 'id-ID';
-                                    return ' ' + context.dataset.label + ': ' + sym + ' ' + new Intl.NumberFormat(locale).format(context.raw);
+                                    return ' ' + context.dataset.label + ': ' + formatFullCurrency(context.raw);
                                 }
                             }
                         }
@@ -319,11 +363,15 @@
                                 color: textColor,
                                 font: {
                                     size: 12
-                                }
+                                },
+                                maxRotation: 0,
+                                autoSkip: true,
+                                maxTicksLimit: 8,
                             }
                         },
                         y: {
                             beginAtZero: true,
+                            suggestedMax: suggestedMaxFor(initialSeries),
                             grid: {
                                 color: gridColor
                             },
@@ -332,30 +380,57 @@
                                 font: {
                                     size: 11
                                 },
-                                callback: function (value) {
-                                    const isUsd = (window.__APP_SETTINGS__ && window.__APP_SETTINGS__.mata_uang === 'usd');
-                                    const sym = isUsd ? '$' : 'Rp';
-                                    const suffixM = isUsd ? 'M' : ' jt';
-                                    const suffixK = isUsd ? 'K' : ' rb';
-                                    if (value >= 1000000) {
-                                        return sym + ' ' + (value / 1000000).toFixed(value % 1000000 === 0 ? 0 : 1) + suffixM;
-                                    } else if (value >= 1000) {
-                                        return sym + ' ' + (value / 1000).toFixed(value % 1000 === 0 ? 0 : 1) + suffixK;
-                                    }
-                                    return sym + ' ' + value;
-                                }
+                                precision: 0,
+                                callback: formatAxisCurrency,
                             }
                         }
                     }
                 }
             });
 
+            lineCtx._cashflowChart = lineChart;
             window.animateCashflowLine(lineChart);
+
+            const subtitle = document.getElementById('cashflowSubtitle');
+            const periodButtons = document.querySelectorAll('[data-chart-period]');
+
+            const applyPeriod = function (period) {
+                const series = chartPeriodData[period];
+                if (!series) {
+                    return;
+                }
+
+                lineChart.data.labels = series.labels;
+                lineChart.data.datasets[0].data = series.masuk;
+                lineChart.data.datasets[1].data = series.keluar;
+                lineChart.options.scales.y.suggestedMax = suggestedMaxFor(series);
+                lineChart.update();
+                window.animateCashflowLine(lineChart);
+
+                if (subtitle && periodSubtitles[period]) {
+                    subtitle.textContent = periodSubtitles[period];
+                }
+
+                periodButtons.forEach(function (button) {
+                    button.dataset.active = String(button.dataset.chartPeriod === period);
+                });
+            };
+
+            periodButtons.forEach(function (button) {
+                button.onclick = function () {
+                    applyPeriod(button.dataset.chartPeriod);
+                };
+                button.dataset.active = String(button.dataset.chartPeriod === initialPeriod);
+            });
         }
 
-        // 2. Doughnut Chart: Alokasi & Progres Proyek (Central Gauge)
+        // 2. Doughnut chart: project allocation and progress (central gauge).
         const doughnutCtx = document.getElementById('projectDoughnutChart');
         if (doughnutCtx) {
+            if (doughnutCtx._projectChart) {
+                doughnutCtx._projectChart.destroy();
+            }
+
             const projectData = @json($activeProjects);
             const projectLabels = projectData.map(p => p.nama_proyek);
             const projectBudgets = projectData.map(p => Number(p.pagu_anggaran) || 0);
@@ -369,11 +444,10 @@
             ];
             const bgColors = projectLabels.map((_, i) => colors[i % colors.length]);
 
-            // Hitung total pagu anggaran
-            const totalBudget = projectBudgets.reduce((acc, curr) => acc + curr, 0);
+            // Calculate the total project budget.
+            const totalBudget = projectBudgets.reduce((total, budget) => total + budget, 0);
 
-            // Memberikan minimum visual slice agar proyek dengan pagu kecil (seperti Rp 10.000)
-            // tetap memiliki irisan warna nyata di Doughnut Chart tanpa terhimpit border.
+            // Preserve a visible slice for small budgets so chart borders do not hide them.
             const chartValues = projectBudgets.map(b => {
                 if (totalBudget > 0) {
                     const minSlice = totalBudget * 0.04;
@@ -382,7 +456,7 @@
                 return 1;
             });
 
-            new Chart(doughnutCtx, {
+            const doughnutChart = new Chart(doughnutCtx, {
                 type: 'doughnut',
                 data: {
                     labels: projectLabels,
@@ -411,15 +485,12 @@
                             callbacks: {
                                 label: function (context) {
                                     const index = context.dataIndex;
-                                    const isUsd = (window.__APP_SETTINGS__ && window.__APP_SETTINGS__.mata_uang === 'usd');
-                                    const sym = isUsd ? '$' : 'Rp';
-                                    const locale = isUsd ? 'en-US' : 'id-ID';
-                                    const budget = new Intl.NumberFormat(locale).format(projectBudgets[index] || 0);
-                                    const spent = new Intl.NumberFormat(locale).format(projectSpent[index] || 0);
+                                    const budget = formatFullCurrency(projectBudgets[index] || 0);
+                                    const spent = formatFullCurrency(projectSpent[index] || 0);
                                     const prog = projectProgress[index] || 0;
                                     return [
-                                        ' Pagu: ' + sym + ' ' + budget,
-                                        ' Terserap: ' + sym + ' ' + spent + ' (' + prog + '%)'
+                                        (isEnglish ? ' Budget: ' : ' Pagu: ') + budget,
+                                        (isEnglish ? ' Spent: ' : ' Terserap: ') + spent + ' (' + prog + '%)'
                                     ];
                                 }
                             }
@@ -427,6 +498,8 @@
                     }
                 }
             });
+
+            doughnutCtx._projectChart = doughnutChart;
         }
     });
 </script>

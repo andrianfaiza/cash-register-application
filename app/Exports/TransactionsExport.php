@@ -4,16 +4,23 @@ namespace App\Exports;
 
 use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 
 class TransactionsExport implements FromQuery, WithHeadings, WithMapping
 {
+    public function __construct(
+        private ?Carbon $start = null,
+        private ?Carbon $end = null,
+    ) {}
+
     public function query(): Builder
     {
         return Transaction::query()
             ->with('project')
+            ->when($this->start && $this->end, fn (Builder $query) => $query->whereBetween('tanggal', [$this->start, $this->end]))
             ->orderByDesc('tanggal')
             ->orderByDesc('id');
     }

@@ -88,36 +88,27 @@ class KasController extends Controller
 
     public function dashboard(): View
     {
-        $successful = Transaction::query()->where('status', 'Sukses');
+        $asOf = global_filter_date()->endOfDay();
+        $successful = Transaction::query()
+            ->where('status', 'Sukses')
+            ->where('tanggal', '<=', $asOf);
+
         $pemasukan = (clone $successful)->where('tipe', 'masuk')->sum('nominal');
         $pengeluaran = (clone $successful)->where('tipe', 'keluar')->sum('nominal');
-        $weeks = collect(range(4, 0))->map(function (int $offset) use ($successful) {
-            $start = now()->startOfWeek()->subWeeks($offset);
-            $end = $start->copy()->endOfWeek();
-
-            return [
-                'label' => 'Minggu '.(5 - $offset),
-                'masuk' => (clone $successful)->where('tipe', 'masuk')->whereBetween('tanggal', [$start, $end])->sum('nominal'),
-                'keluar' => (clone $successful)->where('tipe', 'keluar')->whereBetween('tanggal', [$start, $end])->sum('nominal'),
-            ];
-        });
-        $maxWeekValue = max(1, $weeks->flatMap(fn ($week) => [$week['masuk'], $week['keluar']])->max());
-        $weeks = $weeks->map(fn ($week) => [
-            ...$week,
-            'masukHeight' => round(($week['masuk'] / $maxWeekValue) * 100),
-            'keluarHeight' => round(($week['keluar'] / $maxWeekValue) * 100),
-        ]);
+        $chartData = $this->buildCashflowSeries($asOf);
 
         $accounts = Transaction::query()
             ->select('rekening_id', DB::raw("SUM(CASE WHEN tipe = 'masuk' AND status = 'Sukses' THEN nominal ELSE 0 END) - SUM(CASE WHEN tipe = 'keluar' AND status = 'Sukses' THEN nominal ELSE 0 END) AS saldo"))
+            ->where('status', 'Sukses')
+            ->where('tanggal', '<=', $asOf)
             ->whereNotNull('rekening_id')
             ->groupBy('rekening_id')
             ->orderByDesc('saldo')
             ->get();
-        $recentTransactions = Transaction::query()->latest('tanggal')->latest('id')->limit(5)->get();
+        $recentTransactions = (clone $successful)->latest('tanggal')->latest('id')->limit(5)->get();
         $activeProjects = Project::query()
             ->where('status', 'aktif')
-            ->withSum(['transactions as spent' => fn ($query) => $query->where('tipe', 'keluar')->where('status', 'Sukses')], 'nominal')
+            ->withSum(['transactions as spent' => fn ($query) => $query->where('tipe', 'keluar')->where('status', 'Sukses')->where('tanggal', '<=', $asOf)], 'nominal')
             ->latest()
             ->get();
 
@@ -131,7 +122,7 @@ class KasController extends Controller
             'pengeluaran' => $pengeluaran,
             'jumlahTransaksiMasuk' => (clone $successful)->where('tipe', 'masuk')->count(),
             'jumlahPosKeluar' => (clone $successful)->where('tipe', 'keluar')->count(),
-            'weeks' => $weeks,
+            'chartData' => $chartData,
             'accounts' => $accounts,
             'recentTransactions' => $recentTransactions,
             'activeProjects' => $activeProjects,
@@ -141,9 +132,78 @@ class KasController extends Controller
         ]);
     }
 
+    /**
+     * Build daily, weekly, and monthly cashflow series anchored to the active date.
+     *
+     * @return array{daily: array{labels: array<int, string>, masuk: array<int, int>, keluar: array<int, int>}, weekly: array{labels: array<int, string>, masuk: array<int, int>, keluar: array<int, int>}, monthly: array{labels: array<int, string>, masuk: array<int, int>, keluar: array<int, int>}}
+     */
+    private function buildCashflowSeries(Carbon $asOf): array
+    {
+        $end = $asOf->copy()->endOfDay();
+        $monthlyStart = $end->copy()->startOfMonth()->subMonths(5)->startOfDay();
+
+        $transactions = Transaction::query()
+            ->where('status', 'Sukses')
+            ->whereBetween('tanggal', [$monthlyStart, $end])
+            ->get(['tipe', 'tanggal', 'nominal']);
+
+        $sumBetween = function (Carbon $from, Carbon $to, string $type) use ($transactions): int {
+            return (int) $transactions
+                ->filter(fn (Transaction $transaction) => $transaction->tipe === $type
+                    && $transaction->tanggal->betweenIncluded($from, $to))
+                ->sum('nominal');
+        };
+
+        $daily = collect(range(6, 0))->map(function (int $offset) use ($end, $sumBetween) {
+            $start = $end->copy()->subDays($offset)->startOfDay();
+            $finish = $start->copy()->endOfDay();
+
+            return [
+                'label' => $start->translatedFormat('d M'),
+                'masuk' => $sumBetween($start, $finish, 'masuk'),
+                'keluar' => $sumBetween($start, $finish, 'keluar'),
+            ];
+        });
+
+        $weekly = collect(range(4, 0))->map(function (int $offset) use ($end, $sumBetween) {
+            $start = $end->copy()->startOfWeek()->subWeeks($offset);
+            $finish = $start->copy()->endOfWeek();
+
+            return [
+                'label' => $start->translatedFormat('d M'),
+                'masuk' => $sumBetween($start, $finish, 'masuk'),
+                'keluar' => $sumBetween($start, $finish, 'keluar'),
+            ];
+        });
+
+        $monthly = collect(range(5, 0))->map(function (int $offset) use ($end, $sumBetween) {
+            $start = $end->copy()->startOfMonth()->subMonths($offset);
+            $finish = $start->copy()->endOfMonth();
+
+            return [
+                'label' => $start->translatedFormat('M Y'),
+                'masuk' => $sumBetween($start, $finish, 'masuk'),
+                'keluar' => $sumBetween($start, $finish, 'keluar'),
+            ];
+        });
+
+        $serialize = fn ($series): array => [
+            'labels' => $series->pluck('label')->values()->all(),
+            'masuk' => $series->pluck('masuk')->values()->all(),
+            'keluar' => $series->pluck('keluar')->values()->all(),
+        ];
+
+        return [
+            'daily' => $serialize($daily),
+            'weekly' => $serialize($weekly),
+            'monthly' => $serialize($monthly),
+        ];
+    }
+
     public function transactions(Request $request): View
     {
-        $query = Transaction::query()->with('project');
+        $asOf = global_filter_date()->endOfDay();
+        $query = Transaction::query()->with('project')->where('tanggal', '<=', $asOf);
         $query->when($request->filled('rekening_id'), fn ($builder) => $builder->where('rekening_id', $request->string('rekening_id')));
         $query->when($request->filled('kategori'), fn ($builder) => $builder->where('kategori', $request->string('kategori')));
         $query->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')));
@@ -164,11 +224,12 @@ class KasController extends Controller
                 'deskripsi' => $t->deskripsi,
                 'rekening_id' => $t->rekening_id,
                 'status' => $t->status,
+                'status_label' => transaction_status_label($t->status),
                 'bukti' => $t->bukti ? route('transaksi.bukti', $t) : null,
                 'bukti_gambar' => $t->bukti && in_array(strtolower(pathinfo($t->bukti, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true),
             ])->values(),
-            'accountOptions' => Transaction::query()->whereNotNull('rekening_id')->distinct()->orderBy('rekening_id')->pluck('rekening_id'),
-            'categoryOptions' => Transaction::query()->whereNotNull('kategori')->distinct()->orderBy('kategori')->pluck('kategori'),
+            'accountOptions' => Transaction::query()->whereNotNull('rekening_id')->where('status', 'Sukses')->distinct()->orderBy('rekening_id')->pluck('rekening_id'),
+            'categoryOptions' => Transaction::query()->whereNotNull('kategori')->where('status', 'Sukses')->distinct()->orderBy('kategori')->pluck('kategori'),
             'projects' => Project::query()->where('status', 'aktif')->orderBy('nama_proyek')->get(),
         ]);
     }
@@ -295,7 +356,7 @@ class KasController extends Controller
         $flux = $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->sortKeys()->map(function ($items, $date) use ($maxFlow) {
             $value = $items->sum(fn ($item) => $item->tipe === 'masuk' ? $item->nominal : -$item->nominal);
 
-            return ['label' => Carbon::parse($date)->format('d M'), 'value' => $value, 'height' => round((abs($value) / $maxFlow) * 100)];
+            return ['label' => Carbon::parse($date)->translatedFormat('d M'), 'value' => $value, 'height' => round((abs($value) / $maxFlow) * 100)];
         })->values();
         $totalOut = max(1, $periodTransactions->where('tipe', 'keluar')->sum('nominal'));
         $composition = $periodTransactions->where('tipe', 'keluar')->groupBy('kategori')->map(function ($items, $category) use ($totalOut) {
@@ -455,7 +516,7 @@ class KasController extends Controller
         $projects = collect();
 
         if ($query !== '') {
-            // Escape wildcard LIKE agar karakter % dan _ dari pengguna tidak dianggap pola.
+            // Escape LIKE wildcards so user-provided % and _ characters are treated literally.
             $term = '%'.addcslashes($query, '%_\\').'%';
 
             $transactions = Transaction::query()
@@ -484,15 +545,21 @@ class KasController extends Controller
 
     public function exportExcel(): BinaryFileResponse
     {
-        $filename = 'laporan-kas-'.now()->format('Y-m-d').'.xlsx';
+        $asOf = global_filter_date();
+        $start = $asOf->copy()->startOfMonth();
+        $end = $asOf->copy()->endOfMonth();
 
-        return Excel::download(new TransactionsExport, $filename);
+        $filename = 'laporan-kas-'.$start->format('Y-m').'.xlsx';
+
+        return Excel::download(new TransactionsExport($start, $end), $filename);
     }
 
     public function exportPdf(Request $request): View
     {
-        $start = now()->startOfMonth();
-        $end = now()->endOfMonth();
+        $asOf = global_filter_date();
+        $start = $asOf->copy()->startOfMonth();
+        $end = $asOf->copy()->endOfMonth();
+
         $transactions = Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses')->latest('tanggal')->get();
         $totalMasuk = $transactions->where('tipe', 'masuk')->sum('nominal');
         $totalKeluar = $transactions->where('tipe', 'keluar')->sum('nominal');
