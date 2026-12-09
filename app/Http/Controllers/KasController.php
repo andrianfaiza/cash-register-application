@@ -309,9 +309,8 @@ class KasController extends Controller
 
         $transactions = Transaction::query()->whereIn('id', $request->input('ids'))->get();
 
-        // Hapus per-model (bukan mass delete) agar event soft delete + audit log tetap tercatat.
-        // File bukti sengaja tidak dihapus agar transaksi masih bisa dipulihkan; file baru
-        // dihapus saat force delete lewat hook di model Transaction.
+        // Delete each model so soft-delete events and audit logs are recorded.
+        // Keep receipt files available for restoration; the Transaction model removes them on force delete.
         foreach ($transactions as $transaction) {
             $transaction->delete();
         }

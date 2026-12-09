@@ -47,11 +47,6 @@
             animation-delay: var(--motion-delay, 0ms);
         }
 
-        /* .app-content > *:not(script),
-        .app-content > main > *:not(script) {
-            animation: dashboard-rise-in 420ms cubic-bezier(.16, 1, .3, 1) both;
-        } */
-
         .app-content > *:nth-child(2),
         .app-content > main > *:nth-child(2) {
             animation-delay: 60ms;
