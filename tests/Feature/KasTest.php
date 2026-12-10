@@ -9,13 +9,24 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class KasTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function createAdminUser(): User
+    {
+        Role::findOrCreate('admin', 'web');
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        return $user;
+    }
 
     public function test_unauthenticated_user_redirected_to_login(): void
     {
@@ -30,6 +41,143 @@ class KasTest extends TestCase
         $response = $this->actingAs($user)->get('/dashboard');
         $response->assertStatus(200);
         $response->assertSee('Dashboard');
+    }
+
+    public function test_admin_can_create_an_account_with_winner_domain_and_generated_password(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $response = $this->actingAs($admin)->post('/dashboard/manage', [
+            'name' => 'Finance Baru',
+            'email' => 'finance.baru@winner.co.id',
+        ]);
+
+        $response->assertRedirect('/dashboard/manage');
+        $response->assertSessionHas('account_created', function (array $account): bool {
+            return $account['email'] === 'finance.baru@winner.co.id'
+                && preg_match('/^\d{8}$/', $account['password']) === 1;
+        });
+
+        $created = User::where('email', 'finance.baru@winner.co.id')->firstOrFail();
+        $this->assertTrue($created->hasRole('admin'));
+        $this->assertTrue(Hash::check(session('account_created.password'), $created->password));
+    }
+
+    public function test_account_creation_rejects_email_outside_winner_domain(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $response = $this->actingAs($admin)->from('/dashboard/manage')->post('/dashboard/manage', [
+            'name' => 'Finance Baru',
+            'email' => 'finance.baru@example.com',
+        ]);
+
+        $response->assertRedirect('/dashboard/manage')
+            ->assertSessionHasErrors('email');
+        $this->assertDatabaseMissing('users', ['email' => 'finance.baru@example.com']);
+    }
+
+    public function test_admin_can_reset_an_account_password(): void
+    {
+        $admin = $this->createAdminUser();
+        $account = User::factory()->create(['email' => 'reset@winner.co.id']);
+        $account->assignRole('admin');
+
+        $response = $this->actingAs($admin)->patch("/dashboard/manage/{$account->id}/password");
+
+        $response->assertRedirect('/dashboard/manage');
+        $response->assertSessionHas('password_reset', function (array $accountData): bool {
+            return preg_match('/^\d{8}$/', $accountData['password']) === 1;
+        });
+        $this->assertTrue(Hash::check(session('password_reset.password'), $account->fresh()->password));
+    }
+
+    public function test_admin_can_delete_another_admin_account(): void
+    {
+        $admin = $this->createAdminUser();
+        $account = User::factory()->create(['email' => 'delete@winner.co.id']);
+        $account->assignRole('admin');
+
+        $this->actingAs($admin)->delete("/dashboard/manage/{$account->id}")
+            ->assertRedirect('/dashboard/manage');
+
+        $this->assertDatabaseMissing('users', ['id' => $account->id]);
+    }
+
+    public function test_transaction_tracks_responsible_creator_editor_and_edit_history(): void
+    {
+        $creator = $this->createAdminUser();
+        $editor = $this->createAdminUser();
+
+        $this->actingAs($creator)->post('/transaksi', [
+            'tipe' => 'keluar',
+            'nominal' => 125000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'operasional',
+            'deskripsi' => 'Pembelian awal',
+            'rekening_id' => 'kas-besar',
+        ])->assertRedirect('/transaksi');
+
+        $transaction = Transaction::where('deskripsi', 'Pembelian awal')->firstOrFail();
+        $this->assertSame($creator->id, $transaction->penanggung_jawab_id);
+        $this->assertSame($creator->id, $transaction->created_by);
+        $this->assertSame($creator->id, $transaction->updated_by);
+
+        $this->actingAs($editor)->put("/transaksi/{$transaction->id}", [
+            'tipe' => 'keluar',
+            'nominal' => 175000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'operasional',
+            'deskripsi' => 'Pembelian revisi',
+            'rekening_id' => 'kas-besar',
+            'status' => 'Sukses',
+        ])->assertRedirect('/transaksi');
+
+        $transaction->refresh();
+        $this->assertSame($creator->id, $transaction->penanggung_jawab_id);
+        $this->assertSame($editor->id, $transaction->updated_by);
+
+        $response = $this->actingAs($editor)->get('/transaksi');
+        $payload = collect($response->viewData('transaksiData'))->firstWhere('id', $transaction->id);
+
+        $this->assertSame($creator->name, $payload['penanggung_jawab']);
+        $this->assertSame($creator->name, $payload['created_by']);
+        $this->assertSame($editor->name, $payload['updated_by']);
+        $changedFields = array_column($payload['history'][0]['changes'], 'field');
+        $this->assertContains('nominal', $changedFields);
+        $this->assertContains('deskripsi', $changedFields);
+    }
+
+    public function test_pdf_report_shows_responsible_for_successful_transactions(): void
+    {
+        $admin = $this->createAdminUser();
+        $transaction = Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 500000,
+            'tanggal' => now()->format('Y-m-d'),
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Setoran laporan',
+            'status' => 'Sukses',
+            'penanggung_jawab_id' => $admin->id,
+            'created_by' => $admin->id,
+            'updated_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->get('/laporan/export-pdf')
+            ->assertOk()
+            ->assertSee($admin->name)
+            ->assertSee('Penanggung Jawab');
+
+        $this->assertNotNull($transaction->responsible);
+    }
+
+    public function test_excel_report_export_succeeds_with_responsible_column(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $this->actingAs($admin)->get('/laporan/export-excel')
+            ->assertOk()
+            ->assertDownload('laporan-kas-'.now()->format('Y-m').'.xlsx');
     }
 
     public function test_user_can_create_and_manage_transactions(): void
