@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ $appSettings->bahasa ?? 'id' }}">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Kas Perusahaan - {{ $start->format('d M Y') }} s/d {{ $end->format('d M Y') }}</title>
+    <title>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Company Cash Report' : 'Laporan Kas Perusahaan' }} - {{ $start->format('d M Y') }} s/d {{ $end->format('d M Y') }}</title>
     <style>
         body { font-family: Arial, sans-serif; font-size: 14px; color: #1e293b; margin: 20px; }
         .header { text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0f172a; padding-bottom: 10px; }
@@ -23,11 +23,31 @@
         .keluar { color: #dc2626; }
         .print-btn { background: #0f172a; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-bottom: 20px; }
         @media print { .no-print { display: none; } }
+        @media (max-width: 640px) {
+            body { margin: 10px; font-size: 12px; }
+            .summary { display: block; }
+            .card { width: auto; margin-bottom: 10px; }
+            table { display: block; overflow-x: auto; white-space: nowrap; }
+        }
+        @media (prefers-color-scheme: dark) {
+            body { background: #0f172a; color: #e2e8f0; }
+            .header, .header1 { border-color: #475569; }
+            .header h1, .header1 h3, .header h2 { color: #e2e8f0 !important; }
+            .header p, .header1 p, .card-title { color: #94a3b8 !important; }
+            .card, th, td { border-color: #475569; }
+            th { background: #1e293b; color: #e2e8f0; }
+            td { background: #0f172a; color: #e2e8f0; }
+        }
+        @media print {
+            body { background: #fff; color: #1e293b; }
+            th { background: #f8fafc; color: #1e293b; }
+            td { background: #fff; color: #1e293b; }
+        }
     </style>
 </head>
 <body>
     <div class="no-print">
-        <button class="print-btn" onclick="window.print()">Cetak / Simpan sebagai PDF</button>
+        <button class="print-btn" onclick="window.print()">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Print / Save as PDF' : 'Cetak / Simpan sebagai PDF' }}</button>
     </div>
 
     <div class="header">
@@ -58,43 +78,44 @@
 </table>
     </div>
     <div class="header1">
-        <h3>LAPORAN KAS PERUSAHAAN</h3>
-        <p>Periode: {{ $start->translatedFormat('d F Y') }} - {{ $end->translatedFormat('d F Y') }}</p>
+        <h3>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'COMPANY CASH REPORT' : 'LAPORAN KAS PERUSAHAAN' }}</h3>
+        <p>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Period' : 'Periode' }}: {{ $start->translatedFormat('d F Y') }} - {{ $end->translatedFormat('d F Y') }}</p>
     </div>
 
     <table style="width: 100%; margin-bottom: 25px;">
         <tr>
             <td style="border:none; padding: 0;">
                 <div class="card" style="width: 90%;">
-                    <div class="card-title">Total Pemasukan</div>
+                    <div class="card-title">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Total Income' : 'Total Pemasukan' }}</div>
                     <div class="card-value masuk">Rp {{ number_format($totalMasuk, 0, ',', '.') }}</div>
                 </div>
             </td>
             <td style="border:none; padding: 0;">
                 <div class="card" style="width: 90%;">
-                    <div class="card-title">Total Pengeluaran</div>
+                    <div class="card-title">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Total Expenses' : 'Total Pengeluaran' }}</div>
                     <div class="card-value keluar">Rp {{ number_format($totalKeluar, 0, ',', '.') }}</div>
                 </div>
             </td>
             <td style="border:none; padding: 0;">
                 <div class="card" style="width: 90%;">
-                    <div class="card-title">Saldo Bersih</div>
+                    <div class="card-title">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Net Balance' : 'Saldo Bersih' }}</div>
                     <div class="card-value">Rp {{ number_format($totalMasuk - $totalKeluar, 0, ',', '.') }}</div>
                 </div>
             </td>
         </tr>
     </table>
 
-    <h3>Rincian Transaksi Kas Sukses</h3>
+    <h3>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Successful Cash Transactions' : 'Rincian Transaksi Kas Sukses' }}</h3>
     <table>
         <thead>
             <tr>
-                <th>No</th>
-                <th>Tanggal</th>
-                <th>Tipe</th>
-                <th>Kategori</th>
-                <th>Deskripsi</th>
-                <th class="text-right">Nominal</th>
+                <th>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'No' : 'No' }}</th>
+                <th>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Date' : 'Tanggal' }}</th>
+                <th>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Type' : 'Tipe' }}</th>
+                <th>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Responsible' : 'Penanggung Jawab' }}</th>
+                <th>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Category' : 'Kategori' }}</th>
+                <th>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Description' : 'Deskripsi' }}</th>
+                <th class="text-right">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Amount' : 'Nominal' }}</th>
             </tr>
         </thead>
         <tbody>
@@ -103,6 +124,7 @@
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $t->tanggal->format('d/m/Y') }}</td>
                     <td>{{ ucfirst($t->tipe) }}</td>
+                    <td>{{ $t->responsible?->name ?? '-' }}</td>
                     <td>{{ ucfirst($t->kategori) }}</td>
                     <td>{{ $t->deskripsi ?: '-' }}</td>
                     <td class="text-right {{ $t->tipe === 'masuk' ? 'masuk' : 'keluar' }}">
@@ -111,7 +133,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" style="text-align: center;">Tidak ada data transaksi pada periode ini.</td>
+                    <td colspan="7" style="text-align: center;">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'No transaction data for this period.' : 'Tidak ada data transaksi pada periode ini.' }}</td>
                 </tr>
             @endforelse
         </tbody>
