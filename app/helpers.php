@@ -2,6 +2,7 @@
 
 use App\Models\Setting;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 if (! function_exists('get_app_settings')) {
     function get_app_settings(): Setting
@@ -12,9 +13,13 @@ if (! function_exists('get_app_settings')) {
             return $shared;
         }
 
-        static $settings = null;
+        $userId = Auth::id();
 
-        return $settings ??= Setting::query()->firstOrCreate([]);
+        if ($userId) {
+            return Setting::query()->firstOrCreate(['user_id' => $userId]);
+        }
+
+        return Setting::query()->whereNull('user_id')->firstOrCreate([]);
     }
 }
 
