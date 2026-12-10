@@ -5,11 +5,9 @@ namespace Database\Seeders;
 use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Transaction;
-use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 
 class KasSeeder extends Seeder
@@ -25,31 +23,6 @@ class KasSeeder extends Seeder
         Project::truncate();
         Setting::truncate();
         Schema::enableForeignKeyConstraints();
-
-        // 1. SEED / UPDATE USER ADMIN
-        // Kredensial dapat dioverride lewat env agar produksi tidak memakai
-        // password default yang tertulis di kode.
-        $admin = User::firstOrCreate(
-            ['email' => env('ADMIN_EMAIL', 'admin@gmail.com')],
-            [
-                'name' => 'Admin Keuangan',
-                'password' => Hash::make(env('ADMIN_PASSWORD', '12345678')),
-                'nip' => 'KAS-2026-001',
-                'departemen' => 'Keuangan & Akuntansi',
-                'telepon' => '081234567890',
-            ]
-        );
-
-        $staff = User::firstOrCreate(
-            ['email' => 'staff@gmail.com'],
-            [
-                'name' => 'Andrian Pratama',
-                'password' => Hash::make('12345678'),
-                'nip' => 'KAS-2026-002',
-                'departemen' => 'Operasional Kas',
-                'telepon' => '082198765432',
-            ]
-        );
 
         // 2. SEED SETTING
         Setting::updateOrCreate(
@@ -85,7 +58,7 @@ class KasSeeder extends Seeder
             'pagu_anggaran' => 50000000,
             'tanggal_mulai' => now()->startOfMonth(),
             'tanggal_selesai' => now()->addMonths(1),
-            'project_lead_id' => $staff->id,
+            'project_lead_id' => $admin->id,
             'departemen' => ['Umum', 'Logistik'],
             'status' => 'aktif',
         ]);
@@ -109,7 +82,7 @@ class KasSeeder extends Seeder
             'pagu_anggaran' => 60000000,
             'tanggal_mulai' => now()->startOfMonth(),
             'tanggal_selesai' => now()->addMonth(),
-            'project_lead_id' => $staff->id,
+            'project_lead_id' => $admin->id,
             'departemen' => ['IT', 'Operasional'],
             'status' => 'aktif',
         ]);
