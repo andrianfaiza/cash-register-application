@@ -183,7 +183,7 @@ function setTipe(tipe) {
     const tabKeluar = document.getElementById('tabKeluar');
     const tabMasuk = document.getElementById('tabMasuk');
 
-    const activeClasses = ['bg-white', 'shadow', 'text-slate-800'];
+    const activeClasses = ['bg-white', 'shadow', 'text-slate-800', 'dark:bg-slate-800', 'dark:text-slate-100'];
     const inactiveClass = 'text-slate-400';
 
     if (tipe === 'keluar') {
