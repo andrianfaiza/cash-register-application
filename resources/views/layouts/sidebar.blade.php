@@ -19,13 +19,26 @@
                             </svg>
                                 <span class="text-center text-[9px] leading-3">Dashboard</span>
                     </a>
-                    <a wire:navigate href="{{ route('proyek')}}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek' }}" class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg 
-                    {{ request()->routeIs('proyek') ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }} text-sm font-medium transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                        </svg>
-                        <span class="text-center text-[9px] leading-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek' }}</span>
-                    </a>
+                    @role('superadmin')
+                        <a wire:navigate href="{{ Route('dashboard.manage')}}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Settings' : 'Pengaturan' }}" class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg 
+                        {{ request()->routeIs('settings') ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }} text-sm font-medium transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543-.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543-.826-3.31z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            <span class="text-center text-[9px] leading-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Settings' : 'Pengaturan' }}</span>
+                        </a>
+                    @endrole
+                    @role('admin')
+                        <a wire:navigate href="{{ route('proyek')}}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Projects' : 'Proyek' }}" class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg 
+                        {{ request()->routeIs('proyek') ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }} text-sm font-medium transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                            </svg>
+                            <span class="text-center text-[9px] leading-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Manage' : 'Kelola' }}</span>
+                        </a>
+                    @endrole
+                    @role('admin')
                    <a wire:navigate href="{{ route('transaksi')}}" 
                         title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Transactions' : 'Transaksi' }}" 
                         class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg {{ request()->routeIs('transaksi') ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }} text-sm font-medium transition-colors">
@@ -36,17 +49,17 @@
                             </svg>
                             <span class="text-center text-[9px] leading-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Transactions' : 'Transaksi' }}</span>
                         </a>
-                    <a wire:navigate href="{{ route('laporan')}}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Reports' : 'Laporan' }}" class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg 
-                    {{ request()->routeIs('laporan') ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }} text-sm font-medium transition-colors">
-                        {{-- <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6a2 2 0 012-2h2a2 2 0 012 2v6m-9 0h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg> --}}
-                       <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9A9.002 9.002 0 0015 3.512V9h5.488z" />
-                        </svg>
-                        <span class="text-center text-[9px] leading-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Reports' : 'Laporan' }}</span>
-                    </a>
+                    @endrole
+                    @role('admin')
+                        <a wire:navigate href="{{ route('laporan')}}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Reports' : 'Laporan' }}" class="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg 
+                        {{ request()->routeIs('laporan') ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }} text-sm font-medium transition-colors">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9A9.002 9.002 0 0015 3.512V9h5.488z" />
+                            </svg>
+                            <span class="text-center text-[9px] leading-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Reports' : 'Laporan' }}</span>
+                        </a>
+                    @endrole
                 </nav>
             </div>
 

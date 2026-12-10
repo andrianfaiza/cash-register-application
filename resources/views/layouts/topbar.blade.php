@@ -12,19 +12,21 @@
         </div>
     </div>
     <div class="flex items-center gap-1.5 sm:gap-2 md:gap-4">
-        <form action="{{ route('search') }}" method="GET" class="relative hidden sm:block" role="search">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
-                </svg>
-            </span>
-            <input id="globalSearchInput" type="text" name="q" value="{{ request('q') }}" placeholder="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Search transactions, projects...' : 'Cari transaksi, proyek...' }}" class="pl-9 pr-9 py-2 w-40 md:w-64 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <button id="globalSearchClear" type="button" aria-label="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Clear search' : 'Bersihkan pencarian' }}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Clear search' : 'Bersihkan pencarian' }}" class="absolute inset-y-0 right-0 hidden items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </form>
+        @role('admin')
+            <form action="{{ route('search') }}" method="GET" class="relative hidden sm:block" role="search">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+                    </svg>
+                </span>
+                <input id="globalSearchInput" type="text" name="q" value="{{ request('q') }}" placeholder="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Search transactions, projects...' : 'Cari transaksi, proyek...' }}" class="pl-9 pr-9 py-2 w-40 md:w-64 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button id="globalSearchClear" type="button" aria-label="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Clear search' : 'Bersihkan pencarian' }}" title="{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Clear search' : 'Bersihkan pencarian' }}" class="absolute inset-y-0 right-0 hidden items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </form>
+        @endrole
 
         @php
             $topbarLanguage = $appSettings->bahasa ?? 'id';
