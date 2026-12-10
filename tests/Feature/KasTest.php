@@ -379,7 +379,7 @@ class KasTest extends TestCase
 
     public function test_user_can_update_settings(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->put('/settings', [
             'bahasa' => 'id',
@@ -392,8 +392,52 @@ class KasTest extends TestCase
 
         $response->assertRedirect('/settings');
         $this->assertDatabaseHas('settings', [
+            'user_id' => $user->id,
             'mode_tampilan' => 'dark',
         ]);
+    }
+
+    public function test_settings_are_isolated_per_user(): void
+    {
+        $firstUser = $this->createAdminUser();
+        $secondUser = $this->createAdminUser();
+
+        $this->actingAs($firstUser)->put('/settings', [
+            'bahasa' => 'en',
+            'mode_tampilan' => 'dark',
+            'notif_email' => 1,
+            'notif_sistem' => 1,
+        ])->assertRedirect('/settings');
+
+        $this->actingAs($secondUser)->put('/settings', [
+            'bahasa' => 'id',
+            'mode_tampilan' => 'light',
+            'notif_email' => 0,
+            'notif_sistem' => 0,
+        ])->assertRedirect('/settings');
+
+        $this->assertDatabaseHas('settings', [
+            'user_id' => $firstUser->id,
+            'bahasa' => 'en',
+            'mode_tampilan' => 'dark',
+        ]);
+        $this->assertDatabaseHas('settings', [
+            'user_id' => $secondUser->id,
+            'bahasa' => 'id',
+            'mode_tampilan' => 'light',
+        ]);
+
+        $firstSettings = $this->actingAs($firstUser)->get('/settings');
+        $firstAppSettings = View::shared('appSettings');
+        $secondSettings = $this->actingAs($secondUser)->get('/settings');
+        $secondAppSettings = View::shared('appSettings');
+
+        $firstSettings->assertOk();
+        $secondSettings->assertOk();
+        $this->assertSame('en', $firstAppSettings->bahasa);
+        $this->assertSame('dark', $firstAppSettings->mode_tampilan);
+        $this->assertSame('id', $secondAppSettings->bahasa);
+        $this->assertSame('light', $secondAppSettings->mode_tampilan);
     }
 
     public function test_selected_date_filters_dashboard_and_transactions_and_persists_in_session(): void
@@ -454,8 +498,9 @@ class KasTest extends TestCase
 
     public function test_updating_language_keeps_removed_currency_and_date_format_fields(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         $settings = Setting::query()->create([
+            'user_id' => $user->id,
             'bahasa' => 'id',
             'mata_uang' => 'usd',
             'format_tanggal' => 'yyyy-mm-dd',
