@@ -30,7 +30,7 @@
             </div>
 
             {{-- Grid Info --}}
-            <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div class="bg-slate-50 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800/80">
                     <span class="text-slate-400 block mb-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Category' : 'Kategori' }}</span>
                     <span id="detailKategori" class="font-semibold text-slate-800 dark:text-slate-200"></span>
@@ -46,6 +46,18 @@
                 <div class="bg-slate-50 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800/80">
                     <span class="text-slate-400 block mb-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Verification Status' : 'Status Verifikasi' }}</span>
                     <span id="detailStatus" class="inline-block font-semibold px-2 py-0.5 rounded text-[11px]"></span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800/80">
+                    <span class="text-slate-400 block mb-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Responsible' : 'Penanggung Jawab' }}</span>
+                    <span id="detailResponsible" class="font-semibold text-slate-800 dark:text-slate-200"></span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800/80">
+                    <span class="text-slate-400 block mb-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Created By' : 'Dibuat Oleh' }}</span>
+                    <span id="detailCreatedBy" class="font-semibold text-slate-800 dark:text-slate-200"></span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-950/40 p-3 rounded-lg border border-slate-100 dark:border-slate-800/80">
+                    <span class="text-slate-400 block mb-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Last Edited By' : 'Terakhir Diedit Oleh' }}</span>
+                    <span id="detailUpdatedBy" class="font-semibold text-slate-800 dark:text-slate-200"></span>
                 </div>
             </div>
 
@@ -69,6 +81,12 @@
                             {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Open/Download Proof' : 'Buka/Unduh Lampiran Bukti' }}
                         </a>
                     </div>
+                </div>
+
+                {{-- Edit History --}}
+                <div>
+                    <span class="text-xs font-semibold text-slate-400 block mb-2">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Edit History' : 'Riwayat Perubahan' }}</span>
+                    <div id="detailHistory" class="space-y-2"></div>
                 </div>
             </div>
         </div>

@@ -1,5 +1,5 @@
-let hapusModeTransaksi = false;
-let transaksiMap = {};
+var hapusModeTransaksi = false;
+var transaksiMap = {};
 
 function initTransaksiData() {
     const el = document.getElementById('transaksiData');
@@ -226,6 +226,9 @@ function openDetailModal(id) {
     document.getElementById('detailKategori').textContent = (data.kategori || '-').toUpperCase();
     document.getElementById('detailProyek').textContent = data.proyek_nama || 'Non-Proyek';
     document.getElementById('detailRekening').textContent = data.rekening_id || 'KAS BESAR';
+    document.getElementById('detailResponsible').textContent = data.penanggung_jawab || '-';
+    document.getElementById('detailCreatedBy').textContent = data.created_by || '-';
+    document.getElementById('detailUpdatedBy').textContent = data.updated_by || '-';
 
     const statusEl = document.getElementById('detailStatus');
     const status = data.status || 'Pending';
@@ -238,6 +241,8 @@ function openDetailModal(id) {
     statusEl.className = `inline-block font-semibold px-2.5 py-1 rounded-full text-xs ${statusClasses[status] || statusClasses.Pending}`;
 
     document.getElementById('detailDeskripsi').textContent = data.deskripsi || 'Tidak ada deskripsi.';
+
+    renderTransactionHistory(data.history || []);
 
     const noBukti = document.getElementById('detailNoBukti');
     const buktiContent = document.getElementById('detailBuktiContent');
@@ -277,6 +282,49 @@ function openDetailModal(id) {
         box.classList.remove('opacity-0', 'scale-95');
     });
     document.body.classList.add('overflow-hidden');
+}
+
+function renderTransactionHistory(history) {
+    const container = document.getElementById('detailHistory');
+    const labels = window.transaksiDetailLabels || {};
+    container.innerHTML = '';
+
+    if (history.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'text-xs text-slate-400 italic bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800/80 rounded-lg p-3';
+        empty.textContent = labels.noHistory || 'Belum ada riwayat perubahan.';
+        container.appendChild(empty);
+        return;
+    }
+
+    history.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800/80 rounded-lg p-3';
+
+        const meta = document.createElement('p');
+        meta.className = 'text-[11px] text-slate-400 dark:text-slate-500';
+        meta.textContent = `${labels.editedBy || 'Diedit oleh'} ${item.causer_name} • ${item.changed_at}`;
+
+        card.appendChild(meta);
+
+        item.changes.forEach((changeItem) => {
+            const changeRow = document.createElement('div');
+            changeRow.className = 'mt-2';
+
+            const field = document.createElement('p');
+            field.className = 'text-xs font-semibold text-slate-700 dark:text-slate-200';
+            field.textContent = changeItem.field_label;
+
+            const change = document.createElement('p');
+            change.className = 'mt-0.5 text-xs text-slate-500 dark:text-slate-400 break-words';
+            change.textContent = `${changeItem.old_value} -> ${changeItem.new_value}`;
+
+            changeRow.append(field, change);
+            card.appendChild(changeRow);
+        });
+
+        container.appendChild(card);
+    });
 }
 
 function closeDetailModal() {
