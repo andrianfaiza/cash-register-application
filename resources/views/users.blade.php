@@ -4,20 +4,23 @@
 @section('page-title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Manage Accounts' : 'Kelola Akun')
 
 @section('content')
-    <div class="flex justify-between items-center gap-3">
+    <div class="flex justify-between items-center gap-3 mb-3">
         <h2 class="md:hidden text-sm font-semibold text-slate-800 dark:text-slate-200">
             {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Manage Accounts' : 'Kelola Akun' }}
         </h2>
-        <button
-            type="button"
-            onclick="openAccountModal()"
-            class="fixed bottom-20 right-4 sm:right-6 z-40 w-12 h-12 rounded-full flex items-center justify-center bg-blue-600 hover:bg-blue-500 shadow-xl shadow-blue-600/40 border border-blue-400/30 active:scale-95 transition-all sm:static sm:z-auto sm:w-auto sm:h-auto sm:rounded-lg sm:inline-flex sm:gap-2 sm:bg-slate-950 dark:sm:bg-blue-600 sm:hover:bg-slate-800 dark:sm:hover:bg-blue-700 sm:shadow-none sm:border-none sm:px-4 sm:py-2 text-white text-sm font-medium shrink-0"
-        >
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span class="hidden sm:inline">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Add Account' : 'Tambah Akun' }}</span>
-        </button>
+
+        <div class="flex flex-1 items-center justify-end">
+            <button
+                type="button"
+                onclick="openAccountModal()"
+                class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors shrink-0"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Add Account' : 'Tambah Akun' }}</span>
+            </button>
+        </div>
     </div>
 
     <div class="app-card bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col">
