@@ -26,16 +26,22 @@ class KasController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'username' => ['required', 'email'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! auth()->attempt(['email' => $credentials['username'], 'password' => $credentials['password']], $request->boolean('remember'))) {
-            return back()->withErrors(['username' => 'Username atau password salah.'])->withInput($request->only('username'));
+        if (! auth()->attempt([
+            'email' => $credentials['email'],
+            'password' => $credentials['password'],
+        ], $request->boolean('remember'))) {
+            return back()
+                ->withErrors(['email' => 'Email atau kata sandi salah.'])
+                ->withInput($request->only('email'));
         }
 
         $request->session()->regenerate();
         $request->session()->put('login_at', now()->toDateTimeString());
+
         LoginActivity::create([
             'user_id' => auth()->id(),
             'ip_address' => $request->ip(),
@@ -47,43 +53,89 @@ class KasController extends Controller
         return redirect()->intended(route('dashboard'));
     }
 
-    /**
-     * Tampilkan halaman auth (login & register) dengan tab yang sesuai.
-     */
-    public function showAuth(Request $request): View
+    public function showAuth(): View|RedirectResponse
     {
-        return view('auth', [
-            'mode' => $request->routeIs('register') ? 'register' : 'login',
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth');
+    }
+
+    public function manageUsers(): View
+    {
+        $admins = User::role('admin')
+            ->latest()
+            ->get();
+
+        return view('users', [
+            'admins' => $admins,
         ]);
     }
 
-    public function register(Request $request): RedirectResponse
+    public function storeAdmin(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                'regex:/^[^@\s]+@winner\.co\.id$/i',
+                'unique:users,email',
+            ],
+        ], [
+            'email.regex' => 'Email harus menggunakan domain @winner.co.id.',
+            'email.unique' => 'Email tersebut sudah digunakan.',
         ]);
 
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => Hash::make($data['password']),
-            'foto' => 'no-profile.jpg',
-        ]);
+        $password = $this->generateAdminPassword();
 
-        Auth::login($user);
-        $request->session()->regenerate();
-        $request->session()->put('login_at', now()->toDateTimeString());
-        LoginActivity::create([
-            'user_id' => $user->id,
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-            'status' => 'Berhasil',
-            'logged_in_at' => now(),
-        ]);
+        $admin = DB::transaction(function () use ($data, $password): User {
+            $admin = User::create([
+                'name' => $data['name'],
+                'email' => strtolower($data['email']),
+                'password' => Hash::make($password),
+            ]);
+            $admin->assignRole('admin');
 
-        return redirect()->intended(route('dashboard'));
+            return $admin;
+        });
+
+        return redirect()->route('dashboard.manage')->with('account_created', [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'password' => $password,
+        ]);
+    }
+
+    public function resetAdminPassword(User $admin): RedirectResponse
+    {
+        abort_unless($admin->hasRole('admin'), 404);
+
+        $password = $this->generateAdminPassword();
+        $admin->update(['password' => Hash::make($password)]);
+
+        return redirect()->route('dashboard.manage')->with('password_reset', [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'password' => $password,
+        ]);
+    }
+
+    public function destroyAdmin(Request $request, User $admin): RedirectResponse
+    {
+        abort_unless($admin->hasRole('admin'), 404);
+        abort_if($admin->is($request->user()), 403);
+
+        $admin->delete();
+
+        return redirect()->route('dashboard.manage')->with('success', 'Akun admin berhasil dihapus.');
+    }
+
+    private function generateAdminPassword(): string
+    {
+        return str_pad((string) random_int(0, 99_999_999), 8, '0', STR_PAD_LEFT);
     }
 
     public function dashboard(): View
@@ -203,7 +255,9 @@ class KasController extends Controller
     public function transactions(Request $request): View
     {
         $asOf = global_filter_date()->endOfDay();
-        $query = Transaction::query()->with('project')->where('tanggal', '<=', $asOf);
+        $query = Transaction::query()
+            ->with(['project', 'responsible', 'creator', 'editor', 'activities.causer'])
+            ->where('tanggal', '<=', $asOf);
         $query->when($request->filled('rekening_id'), fn ($builder) => $builder->where('rekening_id', $request->string('rekening_id')));
         $query->when($request->filled('kategori'), fn ($builder) => $builder->where('kategori', $request->string('kategori')));
         $query->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')));
@@ -221,6 +275,10 @@ class KasController extends Controller
                 'kategori' => $t->kategori,
                 'proyek_id' => $t->proyek_id,
                 'proyek_nama' => data_get($t, 'project.nama_proyek') ?? 'Non-Proyek',
+                'penanggung_jawab' => $t->responsible?->name,
+                'created_by' => $t->creator?->name,
+                'updated_by' => $t->editor?->name,
+                'history' => $this->serializeTransactionHistory($t),
                 'deskripsi' => $t->deskripsi,
                 'rekening_id' => $t->rekening_id,
                 'status' => $t->status,
@@ -260,6 +318,9 @@ class KasController extends Controller
         }
 
         $data['status'] = $data['status'] ?? 'Pending';
+        $data['penanggung_jawab_id'] = $request->user()->id;
+        $data['created_by'] = $request->user()->id;
+        $data['updated_by'] = $request->user()->id;
         Transaction::create($data);
 
         return redirect()->route('transaksi')->with('success', 'Transaksi berhasil disimpan.');
@@ -286,9 +347,78 @@ class KasController extends Controller
             $data['bukti'] = $request->file('bukti')->store('bukti-transaksi', config('filesystems.receipts'));
         }
 
+        $data['updated_by'] = $request->user()->id;
         $transaction->update($data);
 
         return redirect()->route('transaksi')->with('success', 'Transaksi berhasil diperbarui.');
+    }
+
+    private function serializeTransactionHistory(Transaction $transaction): array
+    {
+        $isEnglish = app()->getLocale() === 'en';
+        $fieldLabels = [
+            'tipe' => $isEnglish ? 'Transaction Type' : 'Tipe Transaksi',
+            'nominal' => $isEnglish ? 'Amount' : 'Nominal',
+            'tanggal' => $isEnglish ? 'Date' : 'Tanggal',
+            'kategori' => $isEnglish ? 'Category' : 'Kategori',
+            'proyek_id' => $isEnglish ? 'Project' : 'Proyek',
+            'deskripsi' => $isEnglish ? 'Description' : 'Deskripsi',
+            'rekening_id' => $isEnglish ? 'Account' : 'Rekening',
+            'status' => 'Status',
+            'bukti' => $isEnglish ? 'Proof' : 'Bukti',
+        ];
+
+        return $transaction->activities
+            ->where('event', 'updated')
+            ->sortByDesc('created_at')
+            ->take(10)
+            ->map(function ($activity) use ($fieldLabels): array {
+                $changes = $activity->changes();
+                $attributes = collect($changes->get('attributes', []));
+                $old = collect($changes->get('old', []));
+
+                $changedFields = $attributes->map(function ($newValue, string $field) use ($fieldLabels, $old): ?array {
+                    if (! isset($fieldLabels[$field])) {
+                        return null;
+                    }
+
+                    return [
+                        'field' => $field,
+                        'field_label' => $fieldLabels[$field],
+                        'old_value' => $this->formatTransactionHistoryValue($field, $old->get($field)),
+                        'new_value' => $this->formatTransactionHistoryValue($field, $newValue),
+                    ];
+                })->filter()->values()->all();
+
+                return [
+                    'causer_name' => $activity->causer?->name ?? '-',
+                    'changed_at' => $activity->created_at?->translatedFormat('d M Y H:i') ?? '-',
+                    'changes' => $changedFields,
+                ];
+            })
+            ->filter(fn (array $item): bool => $item['changes'] !== [])
+            ->values()
+            ->all();
+    }
+
+    private function formatTransactionHistoryValue(string $field, mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '-';
+        }
+
+        return match ($field) {
+            'nominal' => format_currency((int) $value),
+            'tanggal' => Carbon::parse($value)->translatedFormat('d M Y'),
+            'proyek_id' => Project::query()->find($value)?->nama_proyek ?? '-',
+            'status' => transaction_status_label((string) $value),
+            'tipe' => app()->getLocale() === 'en'
+                ? ($value === 'masuk' ? 'Cash Inflow' : 'Cash Outflow')
+                : ($value === 'masuk' ? 'Kas Masuk' : 'Kas Keluar'),
+            'bukti' => app()->getLocale() === 'en' ? 'Proof updated' : 'Bukti diperbarui',
+            'rekening_id' => strtoupper((string) $value),
+            default => ucfirst((string) $value),
+        };
     }
 
     public function transactionProof(Transaction $transaction): StreamedResponse
@@ -652,7 +782,12 @@ class KasController extends Controller
         $start = $asOf->copy()->startOfMonth();
         $end = $asOf->copy()->endOfMonth();
 
-        $transactions = Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses')->latest('tanggal')->get();
+        $transactions = Transaction::query()
+            ->with('responsible')
+            ->whereBetween('tanggal', [$start, $end])
+            ->where('status', 'Sukses')
+            ->latest('tanggal')
+            ->get();
         $totalMasuk = $transactions->where('tipe', 'masuk')->sum('nominal');
         $totalKeluar = $transactions->where('tipe', 'keluar')->sum('nominal');
 
