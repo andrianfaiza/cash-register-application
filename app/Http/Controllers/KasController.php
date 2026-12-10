@@ -650,7 +650,9 @@ class KasController extends Controller
 
     public function settings(): View
     {
-        return view('settings', ['settings' => Setting::query()->firstOrCreate([])]);
+        return view('settings', [
+            'settings' => Setting::query()->firstOrCreate(['user_id' => Auth::id()]),
+        ]);
     }
 
     public function updateSettings(Request $request): RedirectResponse
@@ -664,10 +666,14 @@ class KasController extends Controller
 
         $data['notif_email'] = $request->boolean('notif_email');
         $data['notif_sistem'] = $request->boolean('notif_sistem');
-        Setting::query()->firstOrCreate([])->update($data);
-        Cache::forget('app_settings');
+        Setting::query()->firstOrCreate(['user_id' => $request->user()->id])->update($data);
+        Cache::forget("app_settings_{$request->user()->id}");
 
-        return redirect()->route('settings')->with('success', 'Preferensi berhasil disimpan.');
+        $message = ($appSettings->bahasa ?? 'id') === 'en'
+        ? 'Preferences saved successfully.'
+        : 'Preferensi berhasil disimpan.';
+
+        return redirect()->route('settings')->with('success', $message);
     }
 
     public function profile(): View
