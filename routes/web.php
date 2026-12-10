@@ -1,17 +1,31 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\KasController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [KasController::class, 'showAuth'])->name('home');
 Route::get('login', [KasController::class, 'showAuth'])->name('login');
-Route::get('register', [KasController::class, 'showAuth'])->name('register');
 Route::post('login', [KasController::class, 'login'])->name('login.attempt');
-Route::post('register', [KasController::class, 'register'])->name('register.store');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'role:superadmin'])->group(function () {
+    Route::get('dashboard/manage', [KasController::class, 'manageUsers'])->name('dashboard.manage');
+    Route::post('dashboard/manage', [KasController::class, 'storeAdmin'])->name('dashboard.manage.store');
+    Route::patch('dashboard/manage/{admin}/password', [KasController::class, 'resetAdminPassword'])->name('dashboard.manage.password');
+    Route::delete('dashboard/manage/{admin}', [KasController::class, 'destroyAdmin'])->name('dashboard.manage.destroy');
+});
+
+Route::middleware(['auth', 'role:superadmin|admin'])->group(function () {
     Route::get('/dashboard', [KasController::class, 'dashboard'])->name('dashboard');
+    
+    Route::get('settings', [KasController::class, 'settings'])->name('settings');
+    Route::put('settings', [KasController::class, 'updateSettings'])->name('settings.update');
 
+    Route::get('profile', [KasController::class, 'profile'])->name('profile');
+    Route::put('profile', [KasController::class, 'updateProfile'])->name('profile.update');
+    Route::post('logout', [KasController::class, 'logout'])->name('logout');
+});
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('transaksi', [KasController::class, 'transactions'])->name('transaksi');
     Route::get('transaksi/{transaction}/bukti', [KasController::class, 'transactionProof'])->name('transaksi.bukti');
     Route::post('transaksi', [KasController::class, 'storeTransaction'])->name('transaksi.store');
@@ -29,11 +43,4 @@ Route::middleware('auth')->group(function () {
     Route::get('laporan/export-pdf', [KasController::class, 'exportPdf'])->name('laporan.export-pdf');
 
     Route::get('search', [KasController::class, 'search'])->name('search');
-
-    Route::get('settings', [KasController::class, 'settings'])->name('settings');
-    Route::put('settings', [KasController::class, 'updateSettings'])->name('settings.update');
-
-    Route::get('profile', [KasController::class, 'profile'])->name('profile');
-    Route::put('profile', [KasController::class, 'updateProfile'])->name('profile.update');
-    Route::post('logout', [KasController::class, 'logout'])->name('logout');
 });
