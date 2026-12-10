@@ -89,17 +89,47 @@
                                 ($appSettings->bahasa ?? 'id') === 'en' ? 'Select Category' : 'Pilih Kategori'
                             }}</option>
                             <optgroup label="Kategori Kas Keluar" data-tipe="keluar">
-                                <option value="operasional">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Operational' : 'Operasional' }}</option>
-                                <option value="proyek">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}</option>
-                                <option value="gaji">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Salary & Benefits' : 'Gaji &amp; Kompensasi' }}</option>
-                                <option value="pajak">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Taxes & Legalities' : 'Pajak &amp; Legalitas' }}</option>
+                                @foreach ($transactionCategoryOptions['keluar'] ?? [] as $category)
+                                    <option value="{{ $category }}">
+                                        @switch($category)
+                                            @case('operasional')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Operational' : 'Operasional' }}
+                                                @break
+                                            @case('proyek')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}
+                                                @break
+                                            @case('gaji')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Salary & Benefits' : 'Gaji & Kompensasi' }}
+                                                @break
+                                            @case('pajak')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Taxes & Legalities' : 'Pajak & Legalitas' }}
+                                                @break
+                                        @endswitch
+                                    </option>
+                                @endforeach
                             </optgroup>
                             <optgroup label="Kategori Kas Masuk" data-tipe="masuk" hidden>
-                                <option value="pendapatan">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Income / Sales' : 'Pendapatan / Penjualan' }}</option>
-                                <option value="proyek">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}</option>
-                                <option value="bunga_bank">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Bank Interest' : 'Bunga Bank' }}</option>
-                                <option value="injeksi_modal">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Equity Injection' : 'Injeksi Modal' }}</option>
-                                <option value="pinjaman">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Loan' : 'Pinjaman' }}</option>
+                                @foreach ($transactionCategoryOptions['masuk'] ?? [] as $category)
+                                    <option value="{{ $category }}">
+                                        @switch($category)
+                                            @case('pendapatan')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Income / Sales' : 'Pendapatan / Penjualan' }}
+                                                @break
+                                            @case('proyek')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}
+                                                @break
+                                            @case('bunga_bank')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Bank Interest' : 'Bunga Bank' }}
+                                                @break
+                                            @case('injeksi_modal')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Equity Injection' : 'Injeksi Modal' }}
+                                                @break
+                                            @case('pinjaman')
+                                                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Loan' : 'Pinjaman' }}
+                                                @break
+                                        @endswitch
+                                    </option>
+                                @endforeach
                             </optgroup>
                         </select>
                     </div>
