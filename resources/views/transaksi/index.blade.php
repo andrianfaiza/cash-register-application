@@ -82,6 +82,7 @@
                                     </th>
                                     <th class="px-6 py-3 font-medium">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Date' : 'Tanggal' }}</th>
                                     <th class="px-6 py-3 font-medium">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Description' : 'Deskripsi' }}</th>
+                                    <th class="px-6 py-3 font-medium">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Responsible' : 'Penanggung Jawab' }}</th>
                                     <th class="px-6 py-3 font-medium">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Category' : 'Kategori' }}</th>
                                     <th class="px-6 py-3 font-medium">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Project' : 'Proyek' }}</th>
                                     <th class="px-6 py-3 font-medium">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Status' : 'Status' }}</th>
@@ -112,6 +113,7 @@
                                             </div>
                                         </td>
                                         <td class="px-6 py-4 font-medium text-slate-800 dark:text-slate-200">{{ $transaction->deskripsi ?: (($appSettings->bahasa ?? 'id') === 'en' ? 'No description available.' : 'Tanpa deskripsi') }}</td>
+                                        <td class="px-6 py-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{{ $transaction->responsible?->name ?? '-' }}</td>
                                         <td class="px-6 py-4 font-medium text-orange-500 whitespace-nowrap">{{ ucfirst($transaction->kategori) }}</td>
                                         <td class="px-6 py-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ $transaction->project?->nama_proyek ?: (($appSettings->bahasa ?? 'id') === 'en' ? 'Non-Project' : 'Non-Proyek') }}</td>
                                         <td class="px-6 py-4">
@@ -181,6 +183,10 @@
                                             </span>
                                         </div>
                                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{{ $transaction->project?->nama_proyek ?: 'Non-Proyek' }} &bull; {{ ucfirst($transaction->kategori) }}</p>
+                                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1 truncate">
+                                            {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Responsible' : 'Penanggung Jawab' }}:
+                                            {{ $transaction->responsible?->name ?? '-' }}
+                                        </p>
                                         <div class="flex items-center justify-between mt-2">
                                             <span class="text-xs text-slate-400 dark:text-slate-500">{{ format_app_date($transaction->tanggal) }}</span>
                                             <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full {{ $transaction->status === 'Sukses' ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400' : ($transaction->status === 'Pending' ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400' : 'bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-400') }}">
@@ -245,6 +251,10 @@
 
                 <script id="transaksiData" type="application/json">@json($transaksiData)</script>
                 <script>
+                    window.transaksiDetailLabels = {
+                        noHistory: @json(($appSettings->bahasa ?? 'id') === 'en' ? 'No edit history yet.' : 'Belum ada riwayat perubahan.'),
+                        editedBy: @json(($appSettings->bahasa ?? 'id') === 'en' ? 'Edited by' : 'Diedit oleh'),
+                    };
                     window.transaksiRoutes = {
                         store: @json(route('transaksi.store')),
                         update: @json(url('transaksi')),

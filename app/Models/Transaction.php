@@ -20,6 +20,7 @@ class Transaction extends Model
     protected $fillable = [
         'tipe', 'nominal', 'tanggal', 'kategori', 'proyek_id', 'deskripsi',
         'rekening_id', 'verifikasi_langsung', 'status', 'bukti',
+        'penanggung_jawab_id', 'created_by', 'updated_by',
     ];
 
     protected function casts(): array
@@ -58,5 +59,29 @@ class Transaction extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'proyek_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function responsible(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'penanggung_jawab_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function editor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }

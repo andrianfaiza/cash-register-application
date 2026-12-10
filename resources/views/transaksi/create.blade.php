@@ -190,4 +190,4 @@
     </div>
 </div>
 
-<script src="{{ asset('js/transaksi-modul.js') }}"></script>
+<script src="{{ asset('js/transaksi-modul.js') }}?v={{ filemtime(public_path('js/transaksi-modul.js')) }}"></script>
