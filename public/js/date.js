@@ -3,6 +3,8 @@
 // (?date=YYYY-MM-DD) and in the session, and every change triggers a real
 // navigation so controllers can filter their queries.
 (function () {
+    const dateTabStorageKey = 'cash-register-date-tab-initialized';
+
     function appSettings() {
         return window.__APP_SETTINGS__ || {};
     }
@@ -55,6 +57,21 @@
         const day = String(date.getDate()).padStart(2, '0');
 
         return `${year}-${month}-${day}`;
+    }
+
+    function shouldResetDateOnLoad() {
+        const navigationEntries = window.performance?.getEntriesByType('navigation') || [];
+        const isReload = navigationEntries[0]?.type === 'reload';
+        let isNewTab = false;
+
+        try {
+            isNewTab = window.sessionStorage.getItem(dateTabStorageKey) !== 'true';
+            window.sessionStorage.setItem(dateTabStorageKey, 'true');
+        } catch (_) {
+            // Reloads can still be detected when session storage is unavailable.
+        }
+
+        return isReload || isNewTab;
     }
 
     function navigateToDate(value) {
@@ -219,6 +236,20 @@
     }
 
     function init() {
+        const button = document.getElementById('btnCalendar');
+
+        if (button && !window.__globalDatePersistenceChecked) {
+            window.__globalDatePersistenceChecked = true;
+
+            if (shouldResetDateOnLoad()) {
+                const today = isoDate(new Date());
+
+                if (button.dataset.selectedDate !== today) {
+                    navigateToDate(today);
+                }
+            }
+        }
+
         initDatePicker();
         updateGreeting();
     }

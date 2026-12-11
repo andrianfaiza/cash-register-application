@@ -15,10 +15,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
+use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -36,15 +39,28 @@ class KasController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $throttleKey = Str::lower($credentials['email']).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()
+                ->withErrors(['email' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik."])
+                ->withInput($request->only('email'));
+        }
+
         if (! auth()->attempt([
             'email' => $credentials['email'],
             'password' => $credentials['password'],
         ], $request->boolean('remember'))) {
+            RateLimiter::hit($throttleKey, 60);
+
             return back()
                 ->withErrors(['email' => 'Email atau kata sandi salah.'])
                 ->withInput($request->only('email'));
         }
 
+        RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
         $request->session()->put('login_at', now()->toDateTimeString());
 
@@ -326,6 +342,17 @@ class KasController extends Controller
         }
 
         $data['status'] = $data['status'] ?? 'Pending';
+
+        if ($data['tipe'] === 'keluar' && $data['status'] === 'Sukses') {
+            $available = $this->availableCompanyBalance();
+
+            if ($data['nominal'] > $available) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['nominal' => 'Nominal pengeluaran melebihi saldo kas yang tersedia ('.format_currency($available).').']);
+            }
+        }
+
         $data['penanggung_jawab_id'] = $request->user()->id;
         $data['created_by'] = $request->user()->id;
         $data['updated_by'] = $request->user()->id;
@@ -353,6 +380,18 @@ class KasController extends Controller
                 Storage::disk(config('filesystems.receipts'))->delete($transaction->bukti);
             }
             $data['bukti'] = $request->file('bukti')->store('bukti-transaksi', config('filesystems.receipts'));
+        }
+
+        $nextStatus = $data['status'] ?? $transaction->status;
+
+        if ($data['tipe'] === 'keluar' && $nextStatus === 'Sukses') {
+            $available = $this->availableCompanyBalance($transaction->id);
+
+            if ($data['nominal'] > $available) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['nominal' => 'Nominal pengeluaran melebihi saldo kas yang tersedia ('.format_currency($available).').']);
+            }
         }
 
         $data['updated_by'] = $request->user()->id;
@@ -386,9 +425,10 @@ class KasController extends Controller
 
         return $transaction->activities
             ->where('event', 'updated')
+            ->filter(fn ($activity): bool => $activity instanceof Activity)
             ->sortByDesc('created_at')
             ->take(10)
-            ->map(function ($activity) use ($fieldLabels): array {
+            ->map(function (Activity $activity) use ($fieldLabels): array {
                 $changes = $activity->changes();
                 $attributes = collect($changes->get('attributes', []));
                 $old = collect($changes->get('old', []));
@@ -406,8 +446,10 @@ class KasController extends Controller
                     ];
                 })->filter()->values()->all();
 
+                $causer = $activity->causer;
+
                 return [
-                    'causer_name' => $activity->causer?->name ?? '-',
+                    'causer_name' => $causer instanceof User ? $causer->name : '-',
                     'changed_at' => $activity->created_at?->translatedFormat('d M Y H:i') ?? '-',
                     'changes' => $changedFields,
                 ];
@@ -426,7 +468,7 @@ class KasController extends Controller
         return match ($field) {
             'nominal' => format_currency((int) $value),
             'tanggal' => Carbon::parse($value)->translatedFormat('d M Y'),
-            'proyek_id' => Project::query()->find($value)?->nama_proyek ?? '-',
+            'proyek_id' => ($project = Project::query()->find($value)) !== null ? $project->nama_proyek : '-',
             'status' => transaction_status_label((string) $value),
             'tipe' => app()->getLocale() === 'en'
                 ? ($value === 'masuk' ? 'Cash Inflow' : 'Cash Outflow')
@@ -527,13 +569,23 @@ class KasController extends Controller
         ]);
     }
 
-    public function reports(): View
+    public function reports(Request $request): View
     {
-        $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
+        [$start, $end] = $this->resolveReportPeriod($request);
 
         $periodTransactions = Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses')->get();
+        $priorBalances = Transaction::query()
+            ->where('tanggal', '<', $start)
+            ->where('status', 'Sukses')
+            ->get()
+            ->groupBy('rekening_id')
+            ->map(function ($items): int {
+                $in = (int) $items->where('tipe', 'masuk')->sum('nominal');
+                $out = (int) $items->where('tipe', 'keluar')->sum('nominal');
+
+                return $in - $out;
+            });
+
         $maxFlow = max(1, $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->map(fn ($items) => abs($items->sum(fn ($item) => $item->tipe === 'masuk' ? $item->nominal : -$item->nominal)))->max() ?: 1);
         $flux = $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->sortKeys()->map(function ($items, $date) use ($maxFlow) {
             $value = $items->sum(fn ($item) => $item->tipe === 'masuk' ? $item->nominal : -$item->nominal);
@@ -546,14 +598,55 @@ class KasController extends Controller
 
             return ['name' => $category, 'amount' => $amount, 'percent' => round(($amount / $totalOut) * 100, 1)];
         })->sortByDesc('amount')->values();
-        $recap = $periodTransactions->groupBy('rekening_id')->map(function ($items, $account) {
-            $income = $items->where('tipe', 'masuk')->sum('nominal');
-            $expense = $items->where('tipe', 'keluar')->sum('nominal');
 
-            return ['account' => $account ?: 'Tidak ditentukan', 'initial' => 0, 'income' => $income, 'expense' => $expense, 'final' => $income - $expense];
+        $periodGrouped = $periodTransactions->groupBy('rekening_id');
+        $allAccounts = $periodGrouped->keys()->merge($priorBalances->keys())->unique();
+        $recap = $allAccounts->map(function ($account) use ($periodGrouped, $priorBalances) {
+            $items = $periodGrouped->get($account, collect());
+            $initial = (int) $priorBalances->get($account, 0);
+            $income = (int) $items->where('tipe', 'masuk')->sum('nominal');
+            $expense = (int) $items->where('tipe', 'keluar')->sum('nominal');
+
+            return [
+                'account' => $account ?: 'Tidak ditentukan',
+                'initial' => $initial,
+                'income' => $income,
+                'expense' => $expense,
+                'final' => $initial + $income - $expense,
+            ];
         })->values();
 
         return view('laporan.index', compact('start', 'end', 'flux', 'composition', 'recap'));
+    }
+
+    /**
+     * Resolve the report start and end dates from query parameters or the active global date month.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveReportPeriod(Request $request): array
+    {
+        $asOf = global_filter_date();
+        $start = $asOf->copy()->startOfMonth();
+        $end = $asOf->copy()->endOfMonth();
+
+        $startParam = $request->query('start_date');
+        $endParam = $request->query('end_date');
+
+        if (is_string($startParam) && is_string($endParam) && $startParam !== '' && $endParam !== '') {
+            $parsedStart = Carbon::createFromFormat('Y-m-d', $startParam);
+            $parsedEnd = Carbon::createFromFormat('Y-m-d', $endParam);
+
+            if (
+                $parsedStart !== null && $parsedStart->format('Y-m-d') === $startParam
+                && $parsedEnd !== null && $parsedEnd->format('Y-m-d') === $endParam
+                && $parsedEnd->greaterThanOrEqualTo($parsedStart)
+            ) {
+                return [$parsedStart->startOfDay(), $parsedEnd->endOfDay()];
+            }
+        }
+
+        return [$start, $end];
     }
 
     public function storeProject(Request $request): RedirectResponse
@@ -741,12 +834,22 @@ class KasController extends Controller
         }
 
         $data = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                'regex:/^[^@\s]+@winner\.co\.id$/i',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
             'telepon' => ['nullable', 'string', 'max:50'],
             'nip' => ['nullable', 'string', 'max:100'],
             'departemen' => ['nullable', 'string', 'max:150'],
+        ], [
+            'email.regex' => 'Email harus menggunakan domain @winner.co.id.',
+            'email.unique' => 'Email tersebut sudah digunakan.',
         ]);
 
+        $data['email'] = strtolower($data['email']);
         $user->update($data);
 
         return redirect()->route('profile')->with('success', 'Profil berhasil diperbarui.');
@@ -787,22 +890,18 @@ class KasController extends Controller
         return view('search', compact('query', 'transactions', 'projects'));
     }
 
-    public function exportExcel(): BinaryFileResponse
+    public function exportExcel(Request $request): BinaryFileResponse
     {
-        $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
+        [$start, $end] = $this->resolveReportPeriod($request);
 
-        $filename = 'laporan-kas-'.$start->format('Y-m').'.xlsx';
+        $filename = 'laporan-kas-'.$start->format('Y-m-d').'_sd_'.$end->format('Y-m-d').'.xlsx';
 
         return Excel::download(new TransactionsExport($start, $end), $filename);
     }
 
     public function exportPdf(Request $request): View
     {
-        $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
+        [$start, $end] = $this->resolveReportPeriod($request);
 
         $transactions = Transaction::query()
             ->with('responsible')
@@ -814,6 +913,63 @@ class KasController extends Controller
         $totalKeluar = $transactions->where('tipe', 'keluar')->sum('nominal');
 
         return view('laporan.pdf', compact('start', 'end', 'transactions', 'totalMasuk', 'totalKeluar'));
+    }
+
+    private function availableCompanyBalance(?int $excludeTransactionId = null): int
+    {
+        $query = Transaction::query()->where('status', 'Sukses');
+
+        if ($excludeTransactionId !== null) {
+            $query->where('id', '!=', $excludeTransactionId);
+        }
+
+        $income = (int) (clone $query)->where('tipe', 'masuk')->sum('nominal');
+        $expense = (int) (clone $query)->where('tipe', 'keluar')->sum('nominal');
+
+        return $income - $expense;
+    }
+
+    public function auditLog(): View
+    {
+        $pemasukan = (int) Transaction::query()->where('status', 'Sukses')->where('tipe', 'masuk')->sum('nominal');
+        $pengeluaran = (int) Transaction::query()->where('status', 'Sukses')->where('tipe', 'keluar')->sum('nominal');
+        $saldoKonsolidasi = $pemasukan - $pengeluaran;
+
+        $negativeAccounts = Transaction::query()
+            ->select('rekening_id', DB::raw("SUM(CASE WHEN tipe = 'masuk' AND status = 'Sukses' THEN nominal ELSE 0 END) - SUM(CASE WHEN tipe = 'keluar' AND status = 'Sukses' THEN nominal ELSE 0 END) AS saldo"))
+            ->where('status', 'Sukses')
+            ->whereNotNull('rekening_id')
+            ->groupBy('rekening_id')
+            ->havingRaw("SUM(CASE WHEN tipe = 'masuk' AND status = 'Sukses' THEN nominal ELSE 0 END) - SUM(CASE WHEN tipe = 'keluar' AND status = 'Sukses' THEN nominal ELSE 0 END) < 0")
+            ->get();
+
+        $activities = Activity::query()
+            ->with('causer')
+            ->where('log_name', 'transaksi')
+            ->latest()
+            ->paginate(20);
+
+        $trashedTransactions = Transaction::onlyTrashed()
+            ->with(['responsible', 'creator', 'editor'])
+            ->latest('deleted_at')
+            ->get();
+
+        return view('audit', compact(
+            'saldoKonsolidasi',
+            'pemasukan',
+            'pengeluaran',
+            'negativeAccounts',
+            'activities',
+            'trashedTransactions'
+        ));
+    }
+
+    public function restoreTransaction(int $transaction): RedirectResponse
+    {
+        $trashed = Transaction::onlyTrashed()->findOrFail($transaction);
+        $trashed->restore();
+
+        return redirect()->route('dashboard.audit')->with('success', 'Transaksi #'.$trashed->id.' berhasil dipulihkan.');
     }
 
     public function logout(Request $request): RedirectResponse

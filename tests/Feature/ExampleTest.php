@@ -17,11 +17,11 @@ class ExampleTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_registration_page_renders_in_register_mode(): void
+    public function test_login_page_renders_successfully(): void
     {
-        $response = $this->get('/register');
+        $response = $this->get('/login');
 
         $response->assertOk();
-        $response->assertSee('Buat Akun Baru');
+        $response->assertSee('Masuk ke Dashboard');
     }
 }

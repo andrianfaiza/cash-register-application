@@ -27,12 +27,22 @@
 
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased px-4 py-8 sm:px-6 sm:py-12 flex justify-center">
 
-    <div id="authRoot"
+    <div id="authRoot" class="w-full max-w-md my-auto"
          x-data="{
+             mode: '{{ $initialMode }}',
+             showLoginPw: false,
              forgotOpen: false,
-             showLoginPw: false
-         }"
-         class="w-full max-w-md my-auto">
+             copy: {
+                 login: {
+                     title: 'Selamat Datang',
+                     subtitle: 'Masuk ke sistem kas perusahaan Winner Nusantara Jaya Tbk'
+                 },
+                 register: {
+                     title: 'Daftar Akun',
+                     subtitle: 'Buat akun baru untuk mengakses sistem kas'
+                 }
+             }
+         }">
 
         {{-- ===================== KARTU UTAMA ===================== --}}
         <div class="bg-white border border-slate-200/80 rounded-3xl shadow-xl shadow-slate-200/70 p-6 sm:p-8">

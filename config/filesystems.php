@@ -26,7 +26,7 @@ return [
     |
     */
 
-    'receipts' => env('RECEIPTS_DISK', 'public'),
+    'receipts' => env('RECEIPTS_DISK', 'local'),
 
     /*
     |--------------------------------------------------------------------------
