@@ -2,9 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Setting;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -16,6 +20,22 @@ class ApplyGlobalDate
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if (Schema::hasTable('settings')) {
+            $userId = Auth::id();
+            $cacheKey = $userId ? "app_settings_{$userId}" : 'app_settings_guest';
+            $setting = Cache::rememberForever($cacheKey, function () use ($userId): Setting {
+                if ($userId) {
+                    return Setting::query()->firstOrCreate(['user_id' => $userId]);
+                }
+
+                return Setting::query()->whereNull('user_id')->firstOrCreate([]);
+            });
+
+            View::share('appSettings', $setting);
+            app()->setLocale($setting->bahasa ?? 'id');
+            Carbon::setLocale($setting->bahasa ?? 'id');
+        }
+
         $date = $request->session()->get('global_date');
 
         $candidate = $request->input('date');

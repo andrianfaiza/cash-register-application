@@ -27,6 +27,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KasController extends Controller
 {
+    private const TRANSACTION_CATEGORY_OPTIONS = [
+        'keluar' => ['operasional', 'proyek', 'gaji', 'pajak'],
+        'masuk' => ['pendapatan', 'proyek', 'bunga_bank', 'injeksi_modal', 'pinjaman'],
+    ];
+
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
@@ -305,6 +310,7 @@ class KasController extends Controller
             ])->values(),
             'accountOptions' => Transaction::query()->whereNotNull('rekening_id')->where('status', 'Sukses')->distinct()->orderBy('rekening_id')->pluck('rekening_id'),
             'categoryOptions' => Transaction::query()->whereNotNull('kategori')->where('status', 'Sukses')->distinct()->orderBy('kategori')->pluck('kategori'),
+            'transactionCategoryOptions' => self::TRANSACTION_CATEGORY_OPTIONS,
             'projects' => Project::query()->where('status', 'aktif')->orderBy('nama_proyek')->get(),
         ]);
     }
@@ -313,6 +319,7 @@ class KasController extends Controller
     {
         return view('transaksi.create', [
             'projects' => Project::query()->where('status', 'aktif')->orderBy('nama_proyek')->get(),
+            'transactionCategoryOptions' => self::TRANSACTION_CATEGORY_OPTIONS,
         ]);
     }
 
@@ -322,7 +329,7 @@ class KasController extends Controller
             'tipe' => ['required', 'in:masuk,keluar'],
             'nominal' => ['required', 'integer', 'min:1'],
             'tanggal' => ['required', 'date'],
-            'kategori' => ['required', 'in:operasional,proyek,gaji,pajak,pendapatan,bunga_bank,injeksi_modal,pinjaman'],
+            'kategori' => $this->transactionCategoryRules($request),
             'proyek_id' => ['nullable', 'integer', 'exists:projects,id'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'rekening_id' => ['nullable', 'string', 'max:100'],
@@ -360,7 +367,7 @@ class KasController extends Controller
             'tipe' => ['required', 'in:masuk,keluar'],
             'nominal' => ['required', 'integer', 'min:1'],
             'tanggal' => ['required', 'date'],
-            'kategori' => ['required', 'in:operasional,proyek,gaji,pajak,pendapatan,bunga_bank,injeksi_modal,pinjaman'],
+            'kategori' => $this->transactionCategoryRules($request),
             'proyek_id' => ['nullable', 'integer', 'exists:projects,id'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'rekening_id' => ['nullable', 'string', 'max:100'],
@@ -391,6 +398,14 @@ class KasController extends Controller
         $transaction->update($data);
 
         return redirect()->route('transaksi')->with('success', 'Transaksi berhasil diperbarui.');
+    }
+
+    private function transactionCategoryRules(Request $request): array
+    {
+        $type = $request->input('tipe');
+        $categories = is_string($type) ? (self::TRANSACTION_CATEGORY_OPTIONS[$type] ?? []) : [];
+
+        return ['required', Rule::in($categories)];
     }
 
     private function serializeTransactionHistory(Transaction $transaction): array
@@ -744,7 +759,9 @@ class KasController extends Controller
 
     public function settings(): View
     {
-        return view('settings', ['settings' => Setting::query()->firstOrCreate([])]);
+        return view('settings', [
+            'settings' => Setting::query()->firstOrCreate(['user_id' => Auth::id()]),
+        ]);
     }
 
     public function updateSettings(Request $request): RedirectResponse
@@ -758,10 +775,14 @@ class KasController extends Controller
 
         $data['notif_email'] = $request->boolean('notif_email');
         $data['notif_sistem'] = $request->boolean('notif_sistem');
-        Setting::query()->firstOrCreate([])->update($data);
-        Cache::forget('app_settings');
+        Setting::query()->firstOrCreate(['user_id' => $request->user()->id])->update($data);
+        Cache::forget("app_settings_{$request->user()->id}");
 
-        return redirect()->route('settings')->with('success', 'Preferensi berhasil disimpan.');
+        $message = ($appSettings->bahasa ?? 'id') === 'en'
+        ? 'Preferences saved successfully.'
+        : 'Preferensi berhasil disimpan.';
+
+        return redirect()->route('settings')->with('success', $message);
     }
 
     public function profile(): View

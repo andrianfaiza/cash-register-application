@@ -169,21 +169,28 @@ document.addEventListener('keydown', (e) => {
 });
 
 function setTipe(tipe) {
-    document.getElementById('inputTipe').value = tipe;
+    const inputTipe = document.getElementById('inputTipe');
+    const tipeBerubah = inputTipe.value !== tipe;
+    inputTipe.value = tipe;
 
     const kategori = document.getElementById('inputKategori');
-    const kategoriKeluar = kategori.querySelector('[data-tipe="keluar"]');
-    const kategoriMasuk = kategori.querySelector('[data-tipe="masuk"]');
-    const kategoriAktif = tipe === 'masuk' ? kategoriMasuk : kategoriKeluar;
-    const kategoriLain = tipe === 'masuk' ? kategoriKeluar : kategoriMasuk;
+    if (tipeBerubah) {
+        kategori.value = '';
+    }
 
-    kategoriLain.hidden = true;
-    kategoriAktif.hidden = false;
+    kategori.querySelectorAll('optgroup[data-tipe]').forEach((group) => {
+        const isActive = group.dataset.tipe === tipe;
+        group.hidden = !isActive;
+        group.disabled = !isActive;
+        group.querySelectorAll('option').forEach((option) => {
+            option.disabled = !isActive;
+        });
+    });
 
     const tabKeluar = document.getElementById('tabKeluar');
     const tabMasuk = document.getElementById('tabMasuk');
 
-    const activeClasses = ['bg-white', 'shadow', 'text-slate-800'];
+    const activeClasses = ['bg-white', 'shadow', 'text-slate-800', 'dark:bg-slate-800', 'dark:text-slate-100'];
     const inactiveClass = 'text-slate-400';
 
     if (tipe === 'keluar') {

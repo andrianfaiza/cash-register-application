@@ -3,10 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Project;
-use App\Models\Setting;
 use App\Models\Transaction;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -33,15 +30,6 @@ class AppServiceProvider extends ServiceProvider
             return;
         }
 
-        if (Schema::hasTable('settings')) {
-            $setting = Cache::rememberForever('app_settings', fn () => Setting::query()->firstOrCreate([]));
-            View::share('appSettings', $setting);
-
-            if (! empty($setting->bahasa)) {
-                app()->setLocale($setting->bahasa);
-                Carbon::setLocale($setting->bahasa);
-            }
-        }
         // Paksa HTTPS di environment produksi/Render
         if (config('app.env') === 'production' || request()->header('X-Forwarded-Proto') === 'https') {
             URL::forceScheme('https');
