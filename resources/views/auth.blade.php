@@ -66,7 +66,22 @@
 
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased px-4 py-8 sm:px-6 sm:py-12 flex justify-center">
 
-    <div id="authRoot" class="w-full max-w-md my-auto">
+    <div id="authRoot" class="w-full max-w-md my-auto"
+         x-data="{
+             mode: '{{ $initialMode }}',
+             showLoginPw: false,
+             forgotOpen: false,
+             copy: {
+                 login: {
+                     title: 'Selamat Datang',
+                     subtitle: 'Masuk ke sistem kas perusahaan Winner Nusantara Jaya Tbk'
+                 },
+                 register: {
+                     title: 'Daftar Akun',
+                     subtitle: 'Buat akun baru untuk mengakses sistem kas'
+                 }
+             }
+         }">
 
         {{-- ===================== KARTU UTAMA ===================== --}}
         <div class="bg-white border border-slate-200/80 rounded-3xl shadow-xl shadow-slate-200/70 p-6 sm:p-8">
@@ -169,7 +184,7 @@
                                 type="button"
                                 @click="showLoginPw = !showLoginPw"
                                 aria-label="Tampilkan atau sembunyikan password"
-                                class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-violet-700 transition-colors"
+                                class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-violet-700 transition-colors cursor-pointer"
                             >
                                 <svg class="w-5 h-5" x-show="!showLoginPw" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />

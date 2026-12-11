@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Transaction;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +38,8 @@ class KasSeeder extends Seeder
             ]
         );
         Cache::forget('app_settings');
+
+        $admin = User::role('admin')->first() ?? User::query()->firstOrFail();
 
         // 3. SEED PROYEK CONTOH
         $proyekERP = Project::create([

@@ -31,6 +31,7 @@ class TransactionsExport implements FromQuery, ShouldAutoSize, WithColumnWidths,
     {
         return Transaction::query()
             ->with(['project', 'responsible'])
+            ->where('status', 'Sukses')
             ->when($this->start && $this->end, fn (Builder $query) => $query->whereBetween('tanggal', [$this->start, $this->end]))
             ->orderByDesc('tanggal')
             ->orderByDesc('id');
@@ -73,14 +74,25 @@ class TransactionsExport implements FromQuery, ShouldAutoSize, WithColumnWidths,
             $transaction->id,
             $transaction->tanggal->format('Y-m-d'),
             ucfirst($transaction->tipe),
-            $transaction->responsible?->name ?? '-',
+            $this->sanitizeCell($transaction->responsible ? $transaction->responsible->name : '-'),
             ucfirst($transaction->kategori),
-            $transaction->project?->nama_proyek ?: 'Non-Proyek',
-            $transaction->rekening_id ?? '-',
+            $this->sanitizeCell($transaction->project ? $transaction->project->nama_proyek : 'Non-Proyek'),
+            $this->sanitizeCell($transaction->rekening_id ?? '-'),
             $transaction->status,
             $transaction->nominal,
-            $transaction->deskripsi,
+            $this->sanitizeCell($transaction->deskripsi ?? ''),
         ];
+    }
+
+    private function sanitizeCell(?string $value): string
+    {
+        $text = (string) $value;
+
+        if ($text !== '' && preg_match('/^[=+\-@\t\r]/', $text) === 1) {
+            return "'".$text;
+        }
+
+        return $text;
     }
 
     public function styles(Worksheet $sheet): array

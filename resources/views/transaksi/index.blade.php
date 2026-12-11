@@ -4,6 +4,11 @@
 @section('page-title', ($appSettings->bahasa ?? 'id') === 'en' ? 'Transactions' : 'Transaksi')
 @section('description', 'Pencatatan kas masuk-keluar, kategori, dan tag proyek.')
 @section('content')
+                @if ($errors->any())
+                    <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
 
                 {{-- FILTER BAR --}}
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">

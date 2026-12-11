@@ -12,13 +12,15 @@ Route::middleware(['auth', 'role:superadmin'])->group(function () {
     Route::post('dashboard/manage', [KasController::class, 'storeAdmin'])->name('dashboard.manage.store');
     Route::patch('dashboard/manage/{admin}/password', [KasController::class, 'resetAdminPassword'])->name('dashboard.manage.password');
     Route::delete('dashboard/manage/{admin}', [KasController::class, 'destroyAdmin'])->name('dashboard.manage.destroy');
+    Route::get('dashboard/audit', [KasController::class, 'auditLog'])->name('dashboard.audit');
+    Route::post('dashboard/audit/{transaction}/restore', [KasController::class, 'restoreTransaction'])->name('dashboard.audit.restore');
+
+    Route::get('settings', [KasController::class, 'settings'])->name('settings');
+    Route::put('settings', [KasController::class, 'updateSettings'])->name('settings.update');
 });
 
 Route::middleware(['auth', 'role:superadmin|admin'])->group(function () {
     Route::get('/dashboard', [KasController::class, 'dashboard'])->name('dashboard');
-    
-    Route::get('settings', [KasController::class, 'settings'])->name('settings');
-    Route::put('settings', [KasController::class, 'updateSettings'])->name('settings.update');
 
     Route::get('profile', [KasController::class, 'profile'])->name('profile');
     Route::put('profile', [KasController::class, 'updateProfile'])->name('profile.update');

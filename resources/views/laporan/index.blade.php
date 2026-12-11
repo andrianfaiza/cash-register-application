@@ -7,23 +7,25 @@
 
 {{-- PERIODE & EXPORT BAR --}}
 <div class="app-card bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-4 flex items-center justify-between flex-wrap gap-3">
-    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+    <form method="GET" action="{{ route('laporan') }}" class="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
         <span class="hidden sm:inline text-xs md:text-sm font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Report Period:' : 'Periode Laporan:' }}</span>
-        <button class="flex items-center gap-1.5 sm:gap-2 min-w-0 text-[11px] sm:text-xs md:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 sm:px-4 py-2 whitespace-nowrap">
-            <span class="whitespace-nowrap">{{ format_date_human($start) }} - {{ format_date_human($end) }}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-        </button>
-    </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <input type="date" name="start_date" value="{{ $start->format('Y-m-d') }}" aria-label="Tanggal Mulai" class="text-xs md:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 outline-none focus:border-blue-600">
+            <span class="text-xs text-slate-400">-</span>
+            <input type="date" name="end_date" value="{{ $end->format('Y-m-d') }}" aria-label="Tanggal Akhir" class="text-xs md:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 outline-none focus:border-blue-600">
+            <button type="submit" class="text-xs md:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg px-3 py-1.5 cursor-pointer">
+                {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Apply' : 'Terapkan' }}
+            </button>
+        </div>
+    </form>
     <div class="flex items-center gap-3">
-        <a href="{{ route('laporan.export-pdf', ['date' => $globalDate ?? now()->toDateString()]) }}" target="_blank" class="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-200 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <a href="{{ route('laporan.export-pdf', ['date' => $globalDate ?? now()->toDateString(), 'start_date' => $start->format('Y-m-d'), 'end_date' => $end->format('Y-m-d')]) }}" target="_blank" class="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-200 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
             </svg>
             {{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Export PDF / Print' : 'Ekspor PDF / Cetak' }}
         </a>
-        <a href="{{ route('laporan.export-excel', ['date' => $globalDate ?? now()->toDateString()]) }}" class="flex items-center gap-2 text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 rounded-lg px-4 py-2">
+        <a href="{{ route('laporan.export-excel', ['date' => $globalDate ?? now()->toDateString(), 'start_date' => $start->format('Y-m-d'), 'end_date' => $end->format('Y-m-d')]) }}" class="flex items-center gap-2 text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 rounded-lg px-4 py-2">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
             </svg>

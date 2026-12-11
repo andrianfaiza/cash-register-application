@@ -12,6 +12,7 @@
     @endif
 
     @php
+        $appSettings = $appSettings ?? get_app_settings();
         $user = $user ?? $account;
         $user->nama = $user->nama ?? $user->name ?? (($appSettings->bahasa ?? 'id') === 'en' ? 'User' : 'Pengguna');
         $user->jabatan = $user->jabatan ?? 'Finance Admin';
