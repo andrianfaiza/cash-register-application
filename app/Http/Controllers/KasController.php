@@ -572,9 +572,22 @@ class KasController extends Controller
 
     public function reports(Request $request): View
     {
-        [$start, $end] = $this->resolveReportPeriod($request);
+        ['period' => $period, 'start' => $start, 'end' => $end] = $this->resolveReportPeriod($request);
+        $search = trim((string) $request->input('q', ''));
 
-        $periodTransactions = Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses')->get();
+        $periodTransactions = $this->applyReportSearch(
+            Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses'),
+            $search,
+        )->get();
+        $reportTransactions = $periodTransactions
+            ->sortByDesc(fn (Transaction $transaction): int => $transaction->created_at?->getTimestamp() ?? 0)
+            ->values();
+        $dailyComparison = $period === 'daily'
+            ? [
+                'income' => $periodTransactions->where('tipe', 'masuk')->sum('nominal'),
+                'expense' => $periodTransactions->where('tipe', 'keluar')->sum('nominal'),
+            ]
+            : null;
         $priorBalances = Transaction::query()
             ->where('tanggal', '<', $start)
             ->where('status', 'Sukses')
@@ -641,16 +654,11 @@ class KasController extends Controller
     }
 
     /**
-     * Resolve the report start and end dates from query parameters or the active global date month.
-     *
-     * @return array{0: Carbon, 1: Carbon}
+     * @return array{period: string, start: Carbon, end: Carbon}
      */
     private function resolveReportPeriod(Request $request): array
     {
         $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
-
         $startParam = $request->query('start_date');
         $endParam = $request->query('end_date');
 
@@ -663,11 +671,43 @@ class KasController extends Controller
                 && $parsedEnd !== null && $parsedEnd->format('Y-m-d') === $endParam
                 && $parsedEnd->greaterThanOrEqualTo($parsedStart)
             ) {
-                return [$parsedStart->startOfDay(), $parsedEnd->endOfDay()];
+                return [
+                    'period' => 'custom',
+                    'start' => $parsedStart->startOfDay(),
+                    'end' => $parsedEnd->endOfDay(),
+                ];
             }
         }
 
-        return [$start, $end];
+        $period = $request->query('period');
+        if (! is_string($period) || ! in_array($period, ['daily', 'weekly', 'monthly'], true)) {
+            $period = 'monthly';
+        }
+
+        [$start, $end] = match ($period) {
+            'daily' => [$asOf->copy()->startOfDay(), $asOf->copy()->endOfDay()],
+            'weekly' => [$asOf->copy()->startOfWeek(), $asOf->copy()->endOfWeek()],
+            default => [$asOf->copy()->startOfMonth(), $asOf->copy()->endOfMonth()],
+        };
+
+        return compact('period', 'start', 'end');
+    }
+
+    private function applyReportSearch(Builder $query, string $search): Builder
+    {
+        if ($search === '') {
+            return $query;
+        }
+
+        $term = '%'.addcslashes($search, '%_\\').'%';
+
+        return $query->where(function (Builder $builder) use ($term): void {
+            $builder->where('deskripsi', 'like', $term)
+                ->orWhere('kategori', 'like', $term)
+                ->orWhere('rekening_id', 'like', $term)
+                ->orWhere('tipe', 'like', $term)
+                ->orWhereHas('project', fn (Builder $projectQuery) => $projectQuery->where('nama_proyek', 'like', $term));
+        });
     }
 
     public function storeProject(Request $request): RedirectResponse
@@ -947,7 +987,8 @@ return redirect()->route('profile')->with(
 
     public function exportExcel(Request $request): BinaryFileResponse
     {
-        [$start, $end] = $this->resolveReportPeriod($request);
+        ['start' => $start, 'end' => $end] = $this->resolveReportPeriod($request);
+        $search = trim((string) $request->input('q', ''));
 
         $filename = 'laporan-kas-'.$start->format('Y-m-d').'_sd_'.$end->format('Y-m-d').'.xlsx';
 
@@ -956,12 +997,16 @@ return redirect()->route('profile')->with(
 
     public function exportPdf(Request $request): View
     {
-        [$start, $end] = $this->resolveReportPeriod($request);
+        ['start' => $start, 'end' => $end] = $this->resolveReportPeriod($request);
+        $search = trim((string) $request->input('q', ''));
 
-        $transactions = Transaction::query()
-            ->with('responsible')
-            ->whereBetween('tanggal', [$start, $end])
-            ->where('status', 'Sukses')
+        $transactions = $this->applyReportSearch(
+            Transaction::query()
+                ->with('responsible')
+                ->whereBetween('tanggal', [$start, $end])
+                ->where('status', 'Sukses'),
+            $search,
+        )
             ->latest('tanggal')
             ->get();
         $totalMasuk = $transactions->where('tipe', 'masuk')->sum('nominal');
