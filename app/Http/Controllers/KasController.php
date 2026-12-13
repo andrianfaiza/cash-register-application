@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -166,7 +167,7 @@ class KasController extends Controller
         $recentTransactions = (clone $successful)->latest('tanggal')->latest('id')->limit(5)->get();
         $activeProjects = Project::query()
             ->where('status', 'aktif')
-            ->withSum(['transactions as spent' => fn ($query) => $query->where('tipe', 'keluar')->where('status', 'Sukses')->where('tanggal', '<=', $asOf)], 'nominal')
+            ->withSum(['successfulExpenses as spent' => fn ($query) => $query->where('tanggal', '<=', $asOf)], 'nominal')
             ->latest()
             ->get();
 
@@ -467,11 +468,7 @@ class KasController extends Controller
     public function projects(): View
     {
         $projects = Project::query()
-            ->withSum([
-                'transactions as spent' => fn ($query) => $query
-                    ->where('tipe', 'keluar')
-                    ->where('status', 'Sukses'),
-            ], 'nominal')
+            ->withSum(['successfulExpenses as spent'], 'nominal')
             ->with([
                 'projectLead:id,name',
                 'transactions' => fn ($query) => $query
@@ -484,8 +481,6 @@ class KasController extends Controller
         $totalBudget = $projects->sum('pagu_anggaran');
         $totalSpent = $projects->sum('spent');
         $projectData = $projects->map(function (Project $project): array {
-            $remainingBudget = max(0, $project->pagu_anggaran - $project->spent);
-
             return [
                 'id' => $project->id,
                 'nama_proyek' => $project->nama_proyek,
@@ -501,8 +496,12 @@ class KasController extends Controller
                 'departemen' => $project->departemen ?? [],
                 'budget_display' => format_currency($project->pagu_anggaran),
                 'spent_display' => format_currency($project->spent),
-                'remaining_budget_display' => format_currency($remainingBudget),
+                'spent' => $project->spent,
+                'remaining_budget' => $project->remaining_budget,
+                'remaining_budget_display' => format_currency($project->remaining_budget),
                 'progress' => $project->progress,
+                'raw_progress' => $project->raw_progress,
+                'is_over_budget' => $project->is_over_budget,
                 'transactions' => $project->transactions->map(fn (Transaction $transaction) => [
                     'id' => $transaction->id,
                     'tanggal' => $transaction->tanggal->format('Y-m-d'),
@@ -515,6 +514,7 @@ class KasController extends Controller
                 ])->values(),
             ];
         })->values();
+        $totalProgress = $totalBudget > 0 ? round(($totalSpent / $totalBudget) * 100, 1) : 0.0;
 
         return view('proyek.index', [
             'projects' => $projects,
@@ -523,17 +523,29 @@ class KasController extends Controller
             'totalBudget' => $totalBudget,
             'totalSpent' => $totalSpent,
             'remainingBudget' => max(0, $totalBudget - $totalSpent),
-            'persentaseRealisasi' => $totalBudget > 0 ? round(($totalSpent / $totalBudget) * 100, 1).'%' : '0%',
+            'persentaseRealisasi' => $totalProgress.'%',
+            'isOverBudget' => $totalSpent > $totalBudget,
         ]);
     }
 
-    public function reports(): View
+    public function reports(Request $request): View
     {
-        $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
+        ['period' => $period, 'start' => $start, 'end' => $end] = $this->resolveReportPeriod($request);
+        $search = trim((string) $request->input('q', ''));
 
-        $periodTransactions = Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses')->get();
+        $periodTransactions = $this->applyReportSearch(
+            Transaction::query()->whereBetween('tanggal', [$start, $end])->where('status', 'Sukses'),
+            $search,
+        )->get();
+        $reportTransactions = $periodTransactions
+            ->sortByDesc(fn (Transaction $transaction): int => $transaction->created_at?->getTimestamp() ?? 0)
+            ->values();
+        $dailyComparison = $period === 'daily'
+            ? [
+                'income' => $periodTransactions->where('tipe', 'masuk')->sum('nominal'),
+                'expense' => $periodTransactions->where('tipe', 'keluar')->sum('nominal'),
+            ]
+            : null;
         $maxFlow = max(1, $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->map(fn ($items) => abs($items->sum(fn ($item) => $item->tipe === 'masuk' ? $item->nominal : -$item->nominal)))->max() ?: 1);
         $flux = $periodTransactions->groupBy(fn ($transaction) => $transaction->tanggal->format('Y-m-d'))->sortKeys()->map(function ($items, $date) use ($maxFlow) {
             $value = $items->sum(fn ($item) => $item->tipe === 'masuk' ? $item->nominal : -$item->nominal);
@@ -553,7 +565,27 @@ class KasController extends Controller
             return ['account' => $account ?: 'Tidak ditentukan', 'initial' => 0, 'income' => $income, 'expense' => $expense, 'final' => $income - $expense];
         })->values();
 
-        return view('laporan.index', compact('start', 'end', 'flux', 'composition', 'recap'));
+        $exportPeriodParams = ['date' => global_filter_date()->toDateString(), 'period' => $period];
+        if ($period === 'custom') {
+            $exportPeriodParams['start'] = $start->toDateString();
+            $exportPeriodParams['end'] = $end->toDateString();
+        }
+        if ($search !== '') {
+            $exportPeriodParams['q'] = $search;
+        }
+
+        return view('laporan.index', compact(
+            'period',
+            'start',
+            'end',
+            'flux',
+            'composition',
+            'recap',
+            'reportTransactions',
+            'dailyComparison',
+            'exportPeriodParams',
+            'search',
+        ));
     }
 
     public function storeProject(Request $request): RedirectResponse
@@ -787,33 +819,83 @@ class KasController extends Controller
         return view('search', compact('query', 'transactions', 'projects'));
     }
 
-    public function exportExcel(): BinaryFileResponse
+    public function exportExcel(Request $request): BinaryFileResponse
     {
-        $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
+        ['start' => $start, 'end' => $end] = $this->resolveReportPeriod($request);
+        $search = trim((string) $request->input('q', ''));
 
-        $filename = 'laporan-kas-'.$start->format('Y-m').'.xlsx';
+        $filename = 'laporan-kas-'.$start->format('Y-m-d').'-'.$end->format('Y-m-d').'.xlsx';
 
-        return Excel::download(new TransactionsExport($start, $end), $filename);
+        return Excel::download(new TransactionsExport($start, $end, $search), $filename);
     }
 
     public function exportPdf(Request $request): View
     {
-        $asOf = global_filter_date();
-        $start = $asOf->copy()->startOfMonth();
-        $end = $asOf->copy()->endOfMonth();
+        ['start' => $start, 'end' => $end] = $this->resolveReportPeriod($request);
+        $search = trim((string) $request->input('q', ''));
 
-        $transactions = Transaction::query()
-            ->with('responsible')
-            ->whereBetween('tanggal', [$start, $end])
-            ->where('status', 'Sukses')
-            ->latest('tanggal')
+        $transactions = $this->applyReportSearch(
+            Transaction::query()
+                ->with('responsible')
+                ->whereBetween('tanggal', [$start, $end])
+                ->where('status', 'Sukses'),
+            $search,
+        )
+            ->orderByDesc('tanggal')
+            ->orderByDesc('created_at')
             ->get();
         $totalMasuk = $transactions->where('tipe', 'masuk')->sum('nominal');
         $totalKeluar = $transactions->where('tipe', 'keluar')->sum('nominal');
 
         return view('laporan.pdf', compact('start', 'end', 'transactions', 'totalMasuk', 'totalKeluar'));
+    }
+
+    private function applyReportSearch(Builder $query, string $search): Builder
+    {
+        if ($search === '') {
+            return $query;
+        }
+
+        $term = '%'.addcslashes($search, '%_\\').'%';
+
+        return $query->where(function (Builder $builder) use ($term): void {
+            $builder->where('deskripsi', 'like', $term)
+                ->orWhere('kategori', 'like', $term)
+                ->orWhere('rekening_id', 'like', $term)
+                ->orWhere('tipe', 'like', $term)
+                ->orWhereHas('project', fn (Builder $projectQuery) => $projectQuery->where('nama_proyek', 'like', $term));
+        });
+    }
+
+    /**
+     * @return array{period: string, start: Carbon, end: Carbon}
+     */
+    private function resolveReportPeriod(Request $request): array
+    {
+        $validated = $request->validate([
+            'period' => ['nullable', 'in:daily,weekly,monthly,custom'],
+            'start' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
+            'end' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d', 'after_or_equal:start'],
+        ]);
+
+        $period = $validated['period'] ?? 'monthly';
+        $anchor = global_filter_date();
+
+        if ($period === 'custom') {
+            return [
+                'period' => $period,
+                'start' => Carbon::parse($validated['start'])->startOfDay(),
+                'end' => Carbon::parse($validated['end'])->endOfDay(),
+            ];
+        }
+
+        [$start, $end] = match ($period) {
+            'daily' => [$anchor->copy()->startOfDay(), $anchor->copy()->endOfDay()],
+            'weekly' => [$anchor->copy()->startOfWeek(), $anchor->copy()->endOfWeek()],
+            default => [$anchor->copy()->startOfMonth(), $anchor->copy()->endOfMonth()],
+        };
+
+        return compact('period', 'start', 'end');
     }
 
     public function logout(Request $request): RedirectResponse
