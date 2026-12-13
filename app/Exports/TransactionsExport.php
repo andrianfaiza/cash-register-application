@@ -25,15 +25,19 @@ class TransactionsExport implements FromQuery, ShouldAutoSize, WithColumnWidths,
     public function __construct(
         private ?Carbon $start = null,
         private ?Carbon $end = null,
+        private ?string $search = null,
     ) {}
 
     public function query(): Builder
     {
-        return Transaction::query()
-            ->with(['project', 'responsible'])
-            ->when($this->start && $this->end, fn (Builder $query) => $query->whereBetween('tanggal', [$this->start, $this->end]))
-            ->orderByDesc('tanggal')
-            ->orderByDesc('id');
+        return $this->applySearch(
+            Transaction::query()
+                ->with(['project', 'responsible'])
+                ->where('status', 'Sukses')
+                ->when($this->start && $this->end, fn (Builder $query) => $query->whereBetween('tanggal', [$this->start, $this->end]))
+                ->orderByDesc('tanggal')
+                ->orderByDesc('id'),
+        );
     }
 
     public function headings(): array
@@ -125,10 +129,11 @@ class TransactionsExport implements FromQuery, ShouldAutoSize, WithColumnWidths,
                 $period = $this->start && $this->end
                     ? $this->start->translatedFormat('d F Y').' - '.$this->end->translatedFormat('d F Y')
                     : '-';
-                $transactions = Transaction::query()
-                    ->where('status', 'Sukses')
-                    ->when($this->start && $this->end, fn (Builder $query) => $query->whereBetween('tanggal', [$this->start, $this->end]))
-                    ->get();
+                $transactions = $this->applySearch(
+                    Transaction::query()
+                        ->where('status', 'Sukses')
+                        ->when($this->start && $this->end, fn (Builder $query) => $query->whereBetween('tanggal', [$this->start, $this->end])),
+                )->get();
                 $totalIncome = $transactions->where('tipe', 'masuk')->sum('nominal');
                 $totalExpense = $transactions->where('tipe', 'keluar')->sum('nominal');
 
@@ -186,5 +191,23 @@ class TransactionsExport implements FromQuery, ShouldAutoSize, WithColumnWidths,
                 $sheet->getPageSetup()->setFitToWidth(1);
             },
         ];
+    }
+
+    private function applySearch(Builder $query): Builder
+    {
+        $search = trim((string) $this->search);
+        if ($search === '') {
+            return $query;
+        }
+
+        $term = '%'.addcslashes($search, '%_\\').'%';
+
+        return $query->where(function (Builder $builder) use ($term): void {
+            $builder->where('deskripsi', 'like', $term)
+                ->orWhere('kategori', 'like', $term)
+                ->orWhere('rekening_id', 'like', $term)
+                ->orWhere('tipe', 'like', $term)
+                ->orWhereHas('project', fn (Builder $projectQuery) => $projectQuery->where('nama_proyek', 'like', $term));
+        });
     }
 }
