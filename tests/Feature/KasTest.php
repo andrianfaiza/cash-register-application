@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Exports\TransactionsExport;
 use App\Models\LoginActivity;
 use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -362,6 +364,94 @@ class KasTest extends TestCase
         $this->assertSame(125000, $transactionDetails['nominal']);
     }
 
+    public function test_project_absorption_recalculates_after_transaction_changes(): void
+    {
+        $admin = $this->createAdminUser();
+        $projectA = Project::create([
+            'nama_proyek' => 'Proyek A',
+            'kategori_proyek' => 'teknologi',
+            'pagu_anggaran' => 100000,
+        ]);
+        $projectB = Project::create([
+            'nama_proyek' => 'Proyek B',
+            'kategori_proyek' => 'renovasi',
+            'pagu_anggaran' => 100000,
+        ]);
+
+        $this->actingAs($admin)->post('/transaksi', [
+            'tipe' => 'keluar',
+            'nominal' => 60000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'proyek',
+            'proyek_id' => $projectA->id,
+            'status' => 'Sukses',
+        ])->assertRedirect('/transaksi');
+
+        $transaction = Transaction::where('proyek_id', $projectA->id)->firstOrFail();
+
+        $projectData = collect($this->actingAs($admin)->get('/proyek')->viewData('proyekData'));
+        $projectAData = $projectData->firstWhere('id', $projectA->id);
+        $this->assertSame(60000, $projectAData['spent']);
+        $this->assertSame(40000, $projectAData['remaining_budget']);
+        $this->assertSame(60, $projectAData['progress']);
+        $this->assertSame(60.0, $projectAData['raw_progress']);
+
+        $this->actingAs($admin)->put("/transaksi/{$transaction->id}", [
+            'tipe' => 'keluar',
+            'nominal' => 120000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'proyek',
+            'proyek_id' => $projectB->id,
+            'status' => 'Sukses',
+        ])->assertRedirect('/transaksi');
+
+        $projectData = collect($this->actingAs($admin)->get('/proyek')->viewData('proyekData'));
+        $projectAData = $projectData->firstWhere('id', $projectA->id);
+        $projectBData = $projectData->firstWhere('id', $projectB->id);
+        $this->assertSame(0, $projectAData['spent']);
+        $this->assertSame(120000, $projectBData['spent']);
+        $this->assertSame(0, $projectBData['remaining_budget']);
+        $this->assertSame(100, $projectBData['progress']);
+        $this->assertSame(120.0, $projectBData['raw_progress']);
+        $this->assertTrue($projectBData['is_over_budget']);
+
+        $this->actingAs($admin)->put("/transaksi/{$transaction->id}", [
+            'tipe' => 'masuk',
+            'nominal' => 120000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'pendapatan',
+            'proyek_id' => $projectB->id,
+            'status' => 'Sukses',
+        ])->assertRedirect('/transaksi');
+
+        $projectData = collect($this->actingAs($admin)->get('/proyek')->viewData('proyekData'));
+        $projectBData = $projectData->firstWhere('id', $projectB->id);
+        $this->assertSame(0, $projectBData['spent']);
+
+        $this->actingAs($admin)->put("/transaksi/{$transaction->id}", [
+            'tipe' => 'keluar',
+            'nominal' => 120000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'proyek',
+            'proyek_id' => $projectB->id,
+            'status' => 'Pending',
+        ])->assertRedirect('/transaksi');
+
+        $projectData = collect($this->actingAs($admin)->get('/proyek')->viewData('proyekData'));
+        $projectBData = $projectData->firstWhere('id', $projectB->id);
+        $this->assertSame(0, $projectBData['spent']);
+
+        $this->actingAs($admin)->delete('/transaksi', [
+            'ids' => [$transaction->id],
+        ])->assertRedirect('/transaksi');
+
+        $this->assertSoftDeleted('transactions', ['id' => $transaction->id]);
+
+        $projectData = collect($this->actingAs($admin)->get('/proyek')->viewData('proyekData'));
+        $projectBData = $projectData->firstWhere('id', $projectB->id);
+        $this->assertSame(0, $projectBData['spent']);
+    }
+
     public function test_project_detail_labels_follow_active_language(): void
     {
         $settings = Setting::query()->create(['bahasa' => 'en']);
@@ -699,5 +789,85 @@ class KasTest extends TestCase
         $responsePdf = $this->actingAs($user)->get('/laporan/export-pdf');
         $responsePdf->assertStatus(200);
         $responsePdf->assertSee('LAPORAN KAS PERUSAHAAN');
+    }
+
+    public function test_report_period_shortcuts_and_custom_range_share_the_same_data(): void
+    {
+        $admin = $this->createAdminUser();
+        Transaction::create([
+            'tipe' => 'keluar',
+            'nominal' => 50000,
+            'tanggal' => '2026-12-11',
+            'kategori' => 'operasional',
+            'deskripsi' => 'Daily time test',
+            'status' => 'Sukses',
+        ]);
+        $dailyTransaction = Transaction::where('deskripsi', 'Daily time test')->firstOrFail();
+        $dailyTransaction->forceFill(['created_at' => '2026-12-11 08:30:00'])->saveQuietly();
+        Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 100000,
+            'tanggal' => '2026-12-01',
+            'kategori' => 'pendapatan',
+            'status' => 'Sukses',
+        ]);
+
+        $weekly = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=weekly');
+        $weekly->assertOk()
+            ->assertViewHas('period', 'weekly')
+            ->assertViewHas('start', fn ($start): bool => $start->toDateString() === '2026-12-07')
+            ->assertViewHas('end', fn ($end): bool => $end->toDateString() === '2026-12-13')
+            ->assertSee('data-report-period="weekly" data-active="true"', false);
+        $this->assertSame(-50000, $weekly->viewData('flux')->first()['value']);
+
+        $daily = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=daily');
+        $daily->assertOk()
+            ->assertViewHas('period', 'daily')
+            ->assertSee('Detail Transaksi Harian')
+            ->assertSee('type: isDaily ? \'bar\' : \'line\'', false)
+            ->assertSee('formatAxisValue', false);
+        $this->assertSame('08:30', $daily->viewData('reportTransactions')->first()->created_at->format('H:i'));
+
+        $searched = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=daily&q=Daily time');
+        $searched->assertOk()
+            ->assertViewHas('search', 'Daily time')
+            ->assertViewHas('exportPeriodParams', [
+                'date' => '2026-12-11',
+                'period' => 'daily',
+                'q' => 'Daily time',
+            ]);
+        $this->assertCount(1, $searched->viewData('reportTransactions'));
+
+        $notFound = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=daily&q=not-found');
+        $notFound->assertOk();
+        $this->assertCount(0, $notFound->viewData('reportTransactions'));
+
+        $custom = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=custom&start=2026-12-01&end=2026-12-05');
+        $custom->assertOk()
+            ->assertViewHas('period', 'custom')
+            ->assertViewHas('start', fn ($start): bool => $start->toDateString() === '2026-12-01')
+            ->assertViewHas('end', fn ($end): bool => $end->toDateString() === '2026-12-05')
+            ->assertViewHas('exportPeriodParams', [
+                'date' => '2026-12-11',
+                'period' => 'custom',
+                'start' => '2026-12-01',
+                'end' => '2026-12-05',
+            ]);
+        $this->assertSame(100000, $custom->viewData('flux')->first()['value']);
+
+        $this->actingAs($admin)->get('/laporan/export-excel?date=2026-12-11&period=custom&start=2026-12-01&end=2026-12-05')
+            ->assertOk()
+            ->assertDownload('laporan-kas-2026-12-01-2026-12-05.xlsx');
+
+        $this->actingAs($admin)->get('/laporan/export-pdf?date=2026-12-11&period=daily&q=Daily time')
+            ->assertOk()
+            ->assertSee('Daily time test');
+
+        $export = new TransactionsExport(
+            Carbon::parse('2026-12-11')->startOfDay(),
+            Carbon::parse('2026-12-11')->endOfDay(),
+            'Daily time',
+        );
+        $this->assertCount(1, $export->query()->get());
     }
 }
