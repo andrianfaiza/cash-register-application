@@ -796,12 +796,17 @@ class KasController extends Controller
 
         $data['notif_email'] = $request->boolean('notif_email');
         $data['notif_sistem'] = $request->boolean('notif_sistem');
-        Setting::query()->firstOrCreate(['user_id' => $request->user()->id])->update($data);
+
+        Setting::query()->updateOrCreate(
+            ['user_id' => $request->user()->id],
+            $data
+        );
+
         Cache::forget("app_settings_{$request->user()->id}");
 
-        $message = ($appSettings->bahasa ?? 'id') === 'en'
-        ? 'Preferences saved successfully.'
-        : 'Preferensi berhasil disimpan.';
+        $message = $data['bahasa'] === 'en'
+            ? 'Preferences saved successfully.'
+            : 'Preferensi berhasil disimpan.';
 
         return redirect()->route('settings')->with('success', $message);
     }
@@ -818,62 +823,91 @@ class KasController extends Controller
     {
         $user = $request->user();
 
-        if ($request->boolean('reset_foto')) {
-            if ($user->foto && str_starts_with($user->foto, 'foto-profil/') && Storage::disk('public')->exists($user->foto)) {
-                Storage::disk('public')->delete($user->foto);
-            }
+$bahasa = Cache::rememberForever(
+    "app_settings_{$user->id}",
+    fn () => Setting::query()->where('user_id', $user->id)->first()
+)?->bahasa ?? 'id';
 
-            $user->update(['foto' => 'no-profile.jpg']);
+$isEn = $bahasa === 'en';
 
-            return redirect()->route('profile')->with('success', 'Foto profil dikembalikan ke foto default.');
-        }
+// 1. Reset Foto Profil
+if ($request->boolean('reset_foto')) {
+    if ($user->foto && str_starts_with($user->foto, 'foto-profil/') && Storage::disk('public')->exists($user->foto)) {
+        Storage::disk('public')->delete($user->foto);
+    }
 
-        if ($request->hasFile('foto_profil')) {
-            $request->validate([
-                'foto_profil' => ['required', 'image', 'max:5120'],
-            ]);
+    $user->update(['foto' => 'no-profile.jpg']);
 
-            if ($user->foto && Storage::disk('public')->exists($user->foto)) {
-                Storage::disk('public')->delete($user->foto);
-            }
+    return redirect()->route('profile')->with(
+        'success',
+        $isEn ? 'Profile photo has been reset to default.' : 'Foto profil dikembalikan ke foto default.'
+    );
+}
 
-            $path = $request->file('foto_profil')->store('foto-profil', 'public');
-            $user->update(['foto' => $path]);
+// 2. Upload Foto Profil Baru
+if ($request->hasFile('foto_profil')) {
+    $request->validate([
+        'foto_profil' => ['required', 'image', 'max:5120'],
+    ]);
 
-            return redirect()->route('profile')->with('success', 'Foto profil berhasil diperbarui.');
-        }
+    if ($user->foto && str_starts_with($user->foto, 'foto-profil/') && Storage::disk('public')->exists($user->foto)) {
+        Storage::disk('public')->delete($user->foto);
+    }
 
-        if ($request->filled('current_password')) {
-            $request->validate([
-                'current_password' => ['required', 'current_password'],
-                'new_password' => ['required', 'string', 'min:8', 'confirmed'],
-            ]);
+    $path = $request->file('foto_profil')->store('foto-profil', 'public');
+    $user->update(['foto' => $path]);
 
-            $user->update(['password' => Hash::make($request->string('new_password')->toString())]);
+    return redirect()->route('profile')->with(
+        'success',
+        $isEn ? 'Profile photo updated successfully.' : 'Foto profil berhasil diperbarui.'
+    );
+}
 
-            return redirect()->route('profile')->with('success', 'Kata sandi berhasil diperbarui.');
-        }
+// 3. Ubah Password
+if ($request->filled('current_password') || $request->filled('new_password')) {
+    $request->validate([
+        'current_password' => ['required', 'current_password'],
+        'new_password' => ['required', 'string', 'min:8', 'confirmed'],
+    ]);
 
-        $data = $request->validate([
-            'email' => [
-                'required',
-                'email',
-                'max:255',
-                'regex:/^[^@\s]+@winner\.co\.id$/i',
-                Rule::unique('users', 'email')->ignore($user->id),
-            ],
-            'telepon' => ['nullable', 'string', 'max:50'],
-            'nip' => ['nullable', 'string', 'max:100'],
-            'departemen' => ['nullable', 'string', 'max:150'],
-        ], [
-            'email.regex' => 'Email harus menggunakan domain @winner.co.id.',
-            'email.unique' => 'Email tersebut sudah digunakan.',
-        ]);
+    $user->update([
+        'password' => Hash::make($request->string('new_password')->toString()),
+    ]);
 
-        $data['email'] = strtolower($data['email']);
-        $user->update($data);
+    return redirect()->route('profile')->with(
+        'success',
+        $isEn ? 'Password updated successfully.' : 'Kata sandi berhasil diperbarui.'
+    );
+}
 
-        return redirect()->route('profile')->with('success', 'Profil berhasil diperbarui.');
+// 4. Update Data Profil
+$data = $request->validate([
+    'email' => [
+        'required',
+        'email',
+        'max:255',
+        'regex:/^[^@\s]+@winner\.co\.id$/i',
+        Rule::unique('users', 'email')->ignore($user->id),
+    ],
+    'telepon' => ['nullable', 'string', 'max:50'],
+    'nip' => ['nullable', 'string', 'max:100'],
+    'departemen' => ['nullable', 'string', 'max:150'],
+], [
+    'email.regex' => $isEn
+        ? 'Email must use the @winner.co.id domain.'
+        : 'Email harus menggunakan domain @winner.co.id.',
+    'email.unique' => $isEn
+        ? 'This email is already in use.'
+        : 'Email tersebut sudah digunakan.',
+]);
+
+$data['email'] = strtolower($data['email']);
+$user->update($data);
+
+return redirect()->route('profile')->with(
+    'success',
+    $isEn ? 'Profile updated successfully.' : 'Profil berhasil diperbarui.'
+);
     }
 
     public function search(Request $request): View
