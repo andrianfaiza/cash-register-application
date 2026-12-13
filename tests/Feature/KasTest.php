@@ -30,6 +30,16 @@ class KasTest extends TestCase
         return $user;
     }
 
+    private function createSuperadminUser(): User
+    {
+        Role::findOrCreate('admin', 'web');
+        Role::findOrCreate('superadmin', 'web');
+        $user = User::factory()->create();
+        $user->assignRole('superadmin');
+
+        return $user;
+    }
+
     public function test_unauthenticated_user_redirected_to_login(): void
     {
         $response = $this->get('/dashboard');
@@ -38,7 +48,7 @@ class KasTest extends TestCase
 
     public function test_authenticated_user_can_access_dashboard(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->get('/dashboard');
         $response->assertStatus(200);
@@ -47,7 +57,7 @@ class KasTest extends TestCase
 
     public function test_admin_can_create_an_account_with_winner_domain_and_generated_password(): void
     {
-        $admin = $this->createAdminUser();
+        $admin = $this->createSuperadminUser();
 
         $response = $this->actingAs($admin)->post('/dashboard/manage', [
             'name' => 'Finance Baru',
@@ -67,7 +77,7 @@ class KasTest extends TestCase
 
     public function test_account_creation_rejects_email_outside_winner_domain(): void
     {
-        $admin = $this->createAdminUser();
+        $admin = $this->createSuperadminUser();
 
         $response = $this->actingAs($admin)->from('/dashboard/manage')->post('/dashboard/manage', [
             'name' => 'Finance Baru',
@@ -81,7 +91,7 @@ class KasTest extends TestCase
 
     public function test_admin_can_reset_an_account_password(): void
     {
-        $admin = $this->createAdminUser();
+        $admin = $this->createSuperadminUser();
         $account = User::factory()->create(['email' => 'reset@winner.co.id']);
         $account->assignRole('admin');
 
@@ -96,7 +106,7 @@ class KasTest extends TestCase
 
     public function test_admin_can_delete_another_admin_account(): void
     {
-        $admin = $this->createAdminUser();
+        $admin = $this->createSuperadminUser();
         $account = User::factory()->create(['email' => 'delete@winner.co.id']);
         $account->assignRole('admin');
 
@@ -110,6 +120,16 @@ class KasTest extends TestCase
     {
         $creator = $this->createAdminUser();
         $editor = $this->createAdminUser();
+
+        Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 500000,
+            'tanggal' => '2026-12-09',
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Saldo awal kas',
+            'rekening_id' => 'kas-besar',
+            'status' => 'Sukses',
+        ]);
 
         $this->actingAs($creator)->post('/transaksi', [
             'tipe' => 'keluar',
@@ -179,12 +199,12 @@ class KasTest extends TestCase
 
         $this->actingAs($admin)->get('/laporan/export-excel')
             ->assertOk()
-            ->assertDownload('laporan-kas-'.now()->format('Y-m').'.xlsx');
+            ->assertDownload('laporan-kas-'.now()->startOfMonth()->format('Y-m-d').'_sd_'.now()->endOfMonth()->format('Y-m-d').'.xlsx');
     }
 
     public function test_user_can_create_and_manage_transactions(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->post('/transaksi', [
             'tipe' => 'masuk',
@@ -206,7 +226,7 @@ class KasTest extends TestCase
 
     public function test_transaction_status_can_be_saved_and_updated(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $this->actingAs($user)->post('/transaksi', [
             'tipe' => 'masuk',
@@ -236,7 +256,7 @@ class KasTest extends TestCase
 
     public function test_transaction_status_must_be_a_known_value(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $this->actingAs($user)->post('/transaksi', [
             'tipe' => 'masuk',
@@ -254,7 +274,7 @@ class KasTest extends TestCase
         View::share('appSettings', $settings);
         app()->setLocale('en');
 
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         Transaction::create([
             'tipe' => 'keluar',
             'nominal' => 125000,
@@ -273,7 +293,7 @@ class KasTest extends TestCase
 
     public function test_user_can_create_and_manage_projects(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->post('/proyek', [
             'nama_proyek' => 'Proyek Gedung Baru',
@@ -290,7 +310,7 @@ class KasTest extends TestCase
 
     public function test_project_creation_rejects_invalid_budget_and_schedule(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->from('/proyek')->post('/proyek', [
             'nama_proyek' => 'Proyek Tidak Valid',
@@ -316,7 +336,7 @@ class KasTest extends TestCase
 
     public function test_projects_page_renders_add_project_modal(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->get('/proyek');
 
@@ -329,7 +349,7 @@ class KasTest extends TestCase
 
     public function test_project_detail_payload_includes_lead_budget_and_transactions(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         $lead = User::factory()->create(['name' => 'Project Lead']);
         $project = Project::create([
             'nama_proyek' => 'Project Details Test',
@@ -459,7 +479,7 @@ class KasTest extends TestCase
         View::share('appSettings', $settings);
         app()->setLocale('en');
 
-        $response = $this->actingAs(User::factory()->create())->get('/proyek');
+        $response = $this->actingAs($this->createAdminUser())->get('/proyek');
 
         $response->assertOk()
             ->assertSee('Project Details')
@@ -532,7 +552,7 @@ class KasTest extends TestCase
 
     public function test_selected_date_filters_dashboard_and_transactions_and_persists_in_session(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         Transaction::create([
             'tipe' => 'masuk',
@@ -579,7 +599,7 @@ class KasTest extends TestCase
     public function test_topbar_renders_date_in_day_month_year_format(): void
     {
         $this->travelTo('2026-12-07 10:00:00');
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $response = $this->actingAs($user)->get('/dashboard');
 
@@ -588,7 +608,7 @@ class KasTest extends TestCase
 
     public function test_updating_language_keeps_removed_currency_and_date_format_fields(): void
     {
-        $user = $this->createAdminUser();
+        $user = $this->createSuperadminUser();
         $settings = Setting::query()->create([
             'user_id' => $user->id,
             'bahasa' => 'id',
@@ -618,7 +638,7 @@ class KasTest extends TestCase
 
     public function test_projects_page_shows_full_totals_regardless_of_active_date(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         $project = Project::query()->create([
             'nama_proyek' => 'Proyek Tanpa Filter Tanggal',
             'kategori_proyek' => 'renovasi',
@@ -644,7 +664,7 @@ class KasTest extends TestCase
 
     public function test_profile_parses_user_agent_into_readable_browser_and_os(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         LoginActivity::create([
             'user_id' => $user->id,
             'ip_address' => '127.0.0.1',
@@ -660,7 +680,7 @@ class KasTest extends TestCase
 
     public function test_user_can_search(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         Transaction::create([
             'tipe' => 'masuk',
             'nominal' => 250000,
@@ -678,7 +698,7 @@ class KasTest extends TestCase
 
     public function test_search_paginates_matching_transactions(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         foreach (range(1, 18) as $i) {
             Transaction::create([
@@ -704,7 +724,7 @@ class KasTest extends TestCase
 
     public function test_search_treats_like_wildcards_as_literal_text(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         Transaction::create([
             'tipe' => 'masuk',
@@ -725,10 +745,10 @@ class KasTest extends TestCase
 
     public function test_deleting_transaction_soft_deletes_records_activity_and_keeps_proof(): void
     {
-        Storage::fake('public');
-        Storage::disk('public')->put('bukti-transaksi/receipt.jpg', 'dummy-content');
+        Storage::fake(config('filesystems.receipts'));
+        Storage::disk(config('filesystems.receipts'))->put('bukti-transaksi/receipt.jpg', 'dummy-content');
 
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
         $transaction = Transaction::create([
             'tipe' => 'keluar',
             'nominal' => 150000,
@@ -746,7 +766,7 @@ class KasTest extends TestCase
         $this->assertSoftDeleted('transactions', ['id' => $transaction->id]);
 
         // Bukti tetap tersimpan agar transaksi masih bisa dipulihkan.
-        Storage::disk('public')->assertExists('bukti-transaksi/receipt.jpg');
+        Storage::disk(config('filesystems.receipts'))->assertExists('bukti-transaksi/receipt.jpg');
 
         $this->assertDatabaseHas('activity_log', [
             'log_name' => 'transaksi',
@@ -758,8 +778,8 @@ class KasTest extends TestCase
 
     public function test_force_deleting_transaction_removes_proof_file(): void
     {
-        Storage::fake('public');
-        Storage::disk('public')->put('bukti-transaksi/receipt.jpg', 'dummy-content');
+        Storage::fake(config('filesystems.receipts'));
+        Storage::disk(config('filesystems.receipts'))->put('bukti-transaksi/receipt.jpg', 'dummy-content');
 
         $transaction = Transaction::create([
             'tipe' => 'keluar',
@@ -775,12 +795,12 @@ class KasTest extends TestCase
         $transaction->forceDelete();
 
         $this->assertDatabaseMissing('transactions', ['id' => $transaction->id]);
-        Storage::disk('public')->assertMissing('bukti-transaksi/receipt.jpg');
+        Storage::disk(config('filesystems.receipts'))->assertMissing('bukti-transaksi/receipt.jpg');
     }
 
     public function test_user_can_export_reports(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createAdminUser();
 
         $responseExcel = $this->actingAs($user)->get('/laporan/export-excel');
         $responseExcel->assertStatus(200);
@@ -791,83 +811,141 @@ class KasTest extends TestCase
         $responsePdf->assertSee('LAPORAN KAS PERUSAHAAN');
     }
 
-    public function test_report_period_shortcuts_and_custom_range_share_the_same_data(): void
+    public function test_admin_cannot_access_superadmin_settings(): void
     {
         $admin = $this->createAdminUser();
+
+        $this->actingAs($admin)->get('/settings')->assertForbidden();
+        $this->actingAs($admin)->put('/settings', [
+            'bahasa' => 'en',
+            'mode_tampilan' => 'dark',
+        ])->assertForbidden();
+    }
+
+    public function test_login_is_rate_limited_after_too_many_failed_attempts(): void
+    {
+        $user = $this->createAdminUser();
+        $user->update(['email' => 'ratelimit@winner.co.id']);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/login', [
+                'email' => 'ratelimit@winner.co.id',
+                'password' => 'wrong-password',
+            ])->assertSessionHasErrors('email');
+        }
+
+        $response = $this->post('/login', [
+            'email' => 'ratelimit@winner.co.id',
+            'password' => 'wrong-password',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Terlalu banyak percobaan login', session('errors')->first('email'));
+    }
+
+    public function test_reports_and_pdf_respect_custom_date_range_and_calculate_initial_balance(): void
+    {
+        $admin = $this->createAdminUser();
+
+        Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 500000,
+            'tanggal' => '2026-10-15',
+            'kategori' => 'pendapatan',
+            'rekening_id' => 'BCA - 123',
+            'deskripsi' => 'Saldo Sebelum Periode',
+            'status' => 'Sukses',
+        ]);
+
+        Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 200000,
+            'tanggal' => '2026-11-10',
+            'kategori' => 'pendapatan',
+            'rekening_id' => 'BCA - 123',
+            'deskripsi' => 'Masuk Dalam Periode',
+            'status' => 'Sukses',
+        ]);
+
         Transaction::create([
             'tipe' => 'keluar',
             'nominal' => 50000,
-            'tanggal' => '2026-12-11',
+            'tanggal' => '2026-11-25',
             'kategori' => 'operasional',
-            'deskripsi' => 'Daily time test',
+            'rekening_id' => 'BCA - 123',
+            'deskripsi' => 'Keluar Di Luar Rentang',
             'status' => 'Sukses',
         ]);
-        $dailyTransaction = Transaction::where('deskripsi', 'Daily time test')->firstOrFail();
-        $dailyTransaction->forceFill(['created_at' => '2026-12-11 08:30:00'])->saveQuietly();
+
+        $reportResponse = $this->actingAs($admin)->get('/laporan?start_date=2026-11-01&end_date=2026-11-15');
+        $reportResponse->assertOk();
+        $recap = collect($reportResponse->viewData('recap'))->firstWhere('account', 'BCA - 123');
+        $this->assertSame(500000, $recap['initial']);
+        $this->assertSame(200000, $recap['income']);
+        $this->assertSame(0, $recap['expense']);
+        $this->assertSame(700000, $recap['final']);
+
+        $pdfResponse = $this->actingAs($admin)->get('/laporan/export-pdf?start_date=2026-11-01&end_date=2026-11-15');
+        $pdfResponse->assertOk();
+        $pdfResponse->assertSee('Masuk Dalam Periode');
+        $pdfResponse->assertDontSee('Keluar Di Luar Rentang');
+    }
+
+    public function test_successful_expense_cannot_make_company_balance_negative(): void
+    {
+        $admin = $this->createAdminUser();
+
         Transaction::create([
             'tipe' => 'masuk',
             'nominal' => 100000,
-            'tanggal' => '2026-12-01',
+            'tanggal' => '2026-12-10',
             'kategori' => 'pendapatan',
             'status' => 'Sukses',
         ]);
 
-        $weekly = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=weekly');
-        $weekly->assertOk()
-            ->assertViewHas('period', 'weekly')
-            ->assertViewHas('start', fn ($start): bool => $start->toDateString() === '2026-12-07')
-            ->assertViewHas('end', fn ($end): bool => $end->toDateString() === '2026-12-13')
-            ->assertSee('data-report-period="weekly" data-active="true"', false);
-        $this->assertSame(-50000, $weekly->viewData('flux')->first()['value']);
+        $response = $this->actingAs($admin)->from('/transaksi')->post('/transaksi', [
+            'tipe' => 'keluar',
+            'nominal' => 250000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'operasional',
+            'deskripsi' => 'Pengeluaran melebihi saldo',
+            'status' => 'Sukses',
+        ]);
 
-        $daily = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=daily');
-        $daily->assertOk()
-            ->assertViewHas('period', 'daily')
-            ->assertSee('Detail Transaksi Harian')
-            ->assertSee('type: isDaily ? \'bar\' : \'line\'', false)
-            ->assertSee('formatAxisValue', false);
-        $this->assertSame('08:30', $daily->viewData('reportTransactions')->first()->created_at->format('H:i'));
+        $response->assertRedirect('/transaksi')
+            ->assertSessionHasErrors('nominal');
+        $this->assertDatabaseMissing('transactions', ['deskripsi' => 'Pengeluaran melebihi saldo']);
+    }
 
-        $searched = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=daily&q=Daily time');
-        $searched->assertOk()
-            ->assertViewHas('search', 'Daily time')
-            ->assertViewHas('exportPeriodParams', [
-                'date' => '2026-12-11',
-                'period' => 'daily',
-                'q' => 'Daily time',
-            ]);
-        $this->assertCount(1, $searched->viewData('reportTransactions'));
+    public function test_superadmin_can_view_audit_log_and_restore_deleted_transaction(): void
+    {
+        $admin = $this->createAdminUser();
+        $superadmin = $this->createSuperadminUser();
 
-        $notFound = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=daily&q=not-found');
-        $notFound->assertOk();
-        $this->assertCount(0, $notFound->viewData('reportTransactions'));
+        $transaction = Transaction::create([
+            'tipe' => 'masuk',
+            'nominal' => 300000,
+            'tanggal' => '2026-12-10',
+            'kategori' => 'pendapatan',
+            'deskripsi' => 'Transaksi yang sempat dihapus',
+            'status' => 'Sukses',
+            'penanggung_jawab_id' => $admin->id,
+            'created_by' => $admin->id,
+        ]);
 
-        $custom = $this->actingAs($admin)->get('/laporan?date=2026-12-11&period=custom&start=2026-12-01&end=2026-12-05');
-        $custom->assertOk()
-            ->assertViewHas('period', 'custom')
-            ->assertViewHas('start', fn ($start): bool => $start->toDateString() === '2026-12-01')
-            ->assertViewHas('end', fn ($end): bool => $end->toDateString() === '2026-12-05')
-            ->assertViewHas('exportPeriodParams', [
-                'date' => '2026-12-11',
-                'period' => 'custom',
-                'start' => '2026-12-01',
-                'end' => '2026-12-05',
-            ]);
-        $this->assertSame(100000, $custom->viewData('flux')->first()['value']);
+        $this->actingAs($admin)->delete('/transaksi', ['ids' => [$transaction->id]])->assertRedirect('/transaksi');
+        $this->assertSoftDeleted('transactions', ['id' => $transaction->id]);
 
-        $this->actingAs($admin)->get('/laporan/export-excel?date=2026-12-11&period=custom&start=2026-12-01&end=2026-12-05')
-            ->assertOk()
-            ->assertDownload('laporan-kas-2026-12-01-2026-12-05.xlsx');
+        $this->actingAs($admin)->get('/dashboard/audit')->assertForbidden();
 
-        $this->actingAs($admin)->get('/laporan/export-pdf?date=2026-12-11&period=daily&q=Daily time')
-            ->assertOk()
-            ->assertSee('Daily time test');
+        $auditPage = $this->actingAs($superadmin)->get('/dashboard/audit');
+        $auditPage->assertOk();
+        $auditPage->assertSee('Rp 300.000');
 
-        $export = new TransactionsExport(
-            Carbon::parse('2026-12-11')->startOfDay(),
-            Carbon::parse('2026-12-11')->endOfDay(),
-            'Daily time',
-        );
-        $this->assertCount(1, $export->query()->get());
+        $this->actingAs($superadmin)
+            ->post("/dashboard/audit/{$transaction->id}/restore")
+            ->assertRedirect('/dashboard/audit');
+
+        $this->assertNotSoftDeleted('transactions', ['id' => $transaction->id]);
     }
 }

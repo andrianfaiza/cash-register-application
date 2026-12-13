@@ -45,6 +45,8 @@ class KasSeeder extends Seeder
         );
         Cache::forget('app_settings');
 
+        $admin = User::role('admin')->first() ?? User::query()->firstOrFail();
+
         // 3. SEED PROYEK CONTOH
         $proyekERP = Project::create([
             'nama_proyek' => 'Pengembangan Sistem ERP & Kas',
