@@ -230,6 +230,8 @@ function openProyekDetail(id) {
     const isEnglish = ((window.__APP_SETTINGS__ || {}).bahasa || 'id') === 'en';
     const fallback = isEnglish ? 'Not specified' : 'Tidak ditentukan';
     const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
+    const rawProgress = Number(project.raw_progress) || 0;
+    const overBudgetLabel = isEnglish ? 'Over budget' : 'Melebihi pagu';
     const schedule = [project.tanggal_mulai_display, project.tanggal_selesai_display]
         .filter(Boolean)
         .join(' - ');
@@ -246,7 +248,9 @@ function openProyekDetail(id) {
     document.getElementById('proyekDetailBudget').textContent = project.budget_display;
     document.getElementById('proyekDetailSpent').textContent = project.spent_display;
     document.getElementById('proyekDetailRemaining').textContent = project.remaining_budget_display;
-    document.getElementById('proyekDetailProgressLabel').textContent = `${progress}%`;
+    document.getElementById('proyekDetailProgressLabel').textContent = project.is_over_budget
+        ? `${rawProgress}% (${overBudgetLabel})`
+        : `${rawProgress}%`;
     document.getElementById('proyekDetailProgressBar').style.width = `${progress}%`;
     renderProjectTransactions(project.transactions, isEnglish);
 
