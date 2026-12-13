@@ -44,7 +44,7 @@ class ApplyGlobalDate
             try {
                 $parsed = Carbon::createFromFormat('Y-m-d', $candidate);
 
-                if ($parsed !== false && $parsed->format('Y-m-d') === $candidate) {
+                if ($parsed !== null && $parsed->format('Y-m-d') === $candidate) {
                     $date = $parsed->toDateString();
                     $request->session()->put('global_date', $date);
                 }
