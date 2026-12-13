@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -182,7 +183,7 @@ class KasController extends Controller
         $recentTransactions = (clone $successful)->latest('tanggal')->latest('id')->limit(5)->get();
         $activeProjects = Project::query()
             ->where('status', 'aktif')
-            ->withSum(['transactions as spent' => fn ($query) => $query->where('tipe', 'keluar')->where('status', 'Sukses')->where('tanggal', '<=', $asOf)], 'nominal')
+            ->withSum(['successfulExpenses as spent' => fn ($query) => $query->where('tanggal', '<=', $asOf)], 'nominal')
             ->latest()
             ->get();
 
@@ -509,11 +510,7 @@ class KasController extends Controller
     public function projects(): View
     {
         $projects = Project::query()
-            ->withSum([
-                'transactions as spent' => fn ($query) => $query
-                    ->where('tipe', 'keluar')
-                    ->where('status', 'Sukses'),
-            ], 'nominal')
+            ->withSum(['successfulExpenses as spent'], 'nominal')
             ->with([
                 'projectLead:id,name',
                 'transactions' => fn ($query) => $query
@@ -526,8 +523,6 @@ class KasController extends Controller
         $totalBudget = $projects->sum('pagu_anggaran');
         $totalSpent = $projects->sum('spent');
         $projectData = $projects->map(function (Project $project): array {
-            $remainingBudget = max(0, $project->pagu_anggaran - $project->spent);
-
             return [
                 'id' => $project->id,
                 'nama_proyek' => $project->nama_proyek,
@@ -543,8 +538,12 @@ class KasController extends Controller
                 'departemen' => $project->departemen ?? [],
                 'budget_display' => format_currency($project->pagu_anggaran),
                 'spent_display' => format_currency($project->spent),
-                'remaining_budget_display' => format_currency($remainingBudget),
+                'spent' => $project->spent,
+                'remaining_budget' => $project->remaining_budget,
+                'remaining_budget_display' => format_currency($project->remaining_budget),
                 'progress' => $project->progress,
+                'raw_progress' => $project->raw_progress,
+                'is_over_budget' => $project->is_over_budget,
                 'transactions' => $project->transactions->map(fn (Transaction $transaction) => [
                     'id' => $transaction->id,
                     'tanggal' => $transaction->tanggal->format('Y-m-d'),
@@ -557,6 +556,7 @@ class KasController extends Controller
                 ])->values(),
             ];
         })->values();
+        $totalProgress = $totalBudget > 0 ? round(($totalSpent / $totalBudget) * 100, 1) : 0.0;
 
         return view('proyek.index', [
             'projects' => $projects,
@@ -565,7 +565,8 @@ class KasController extends Controller
             'totalBudget' => $totalBudget,
             'totalSpent' => $totalSpent,
             'remainingBudget' => max(0, $totalBudget - $totalSpent),
-            'persentaseRealisasi' => $totalBudget > 0 ? round(($totalSpent / $totalBudget) * 100, 1).'%' : '0%',
+            'persentaseRealisasi' => $totalProgress.'%',
+            'isOverBudget' => $totalSpent > $totalBudget,
         ]);
     }
 
@@ -616,7 +617,27 @@ class KasController extends Controller
             ];
         })->values();
 
-        return view('laporan.index', compact('start', 'end', 'flux', 'composition', 'recap'));
+        $exportPeriodParams = ['date' => global_filter_date()->toDateString(), 'period' => $period];
+        if ($period === 'custom') {
+            $exportPeriodParams['start'] = $start->toDateString();
+            $exportPeriodParams['end'] = $end->toDateString();
+        }
+        if ($search !== '') {
+            $exportPeriodParams['q'] = $search;
+        }
+
+        return view('laporan.index', compact(
+            'period',
+            'start',
+            'end',
+            'flux',
+            'composition',
+            'recap',
+            'reportTransactions',
+            'dailyComparison',
+            'exportPeriodParams',
+            'search',
+        ));
     }
 
     /**
@@ -896,7 +917,7 @@ class KasController extends Controller
 
         $filename = 'laporan-kas-'.$start->format('Y-m-d').'_sd_'.$end->format('Y-m-d').'.xlsx';
 
-        return Excel::download(new TransactionsExport($start, $end), $filename);
+        return Excel::download(new TransactionsExport($start, $end, $search), $filename);
     }
 
     public function exportPdf(Request $request): View

@@ -22,8 +22,10 @@
             return '';
         }
 
-        // Topbar uses the compact day/month/year format (9/12/2026).
-        return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+
+        return `${day}/${month}/${date.getFullYear()}`;
     }
 
     function clampCalendarToViewport(calendar) {

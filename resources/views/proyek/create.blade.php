@@ -147,7 +147,9 @@
                             <select id="projectLeadSelect" name="project_lead_id" class="{{ old('project_lead_id') ? '' : 'hidden' }} mt-2 w-full min-w-0 max-w-full bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Select personnel...' : 'Pilih personil...' }}</option>
                                 @foreach ($users as $user)
-                                    <option value="{{ $user->id }}" @selected((string) old('project_lead_id') === (string) $user->id)>{{ $user->name }}</option>
+                                    @unless ($user->hasRole('superadmin'))
+                                        <option value="{{ $user->id }}" @selected((string) old('project_lead_id') === (string) $user->id)>{{ $user->name }}</option>
+                                    @endunless
                                 @endforeach
                             </select>
                         </div>

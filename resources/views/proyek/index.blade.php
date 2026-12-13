@@ -22,6 +22,9 @@
             <p class="text-[10px] uppercase font-semibold text-slate-400 block">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'BUDGET REALIZATION' : 'REALISASI PENYERAPAN' }}</p>
             <h2 class="text-sm font-bold text-slate-400 mt-0.5 block">{{ format_currency($totalSpent) }}</h2>
             <p class="text-[9px] text-slate-400 block mt-0.5">{{ ($appSettings->bahasa ?? 'id') === 'en' ? $persentaseRealisasi . ' of total ceiling' : $persentaseRealisasi . ' dari total pagu' }}</p>
+            @if ($isOverBudget)
+                <p class="text-[9px] font-semibold text-rose-400 block mt-1">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Over budget' : 'Melebihi pagu' }}</p>
+            @endif
         </div>
 
         <!-- Remaining project balance -->
@@ -47,6 +50,9 @@
         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'BUDGET REALIZATION' : 'REALISASI PENYERAPAN' }}</p>
         <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-3">{{ format_currency($totalSpent) }}</p>
         <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? $persentaseRealisasi . ' of total ceiling' : $persentaseRealisasi . ' dari total pagu' }}</p>
+        @if ($isOverBudget)
+            <p class="text-xs font-semibold text-rose-500 mt-1">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Over budget' : 'Melebihi pagu' }}</p>
+        @endif
     </div>
 
     <!-- Remaining project balance card -->
@@ -121,11 +127,14 @@
 
                 <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
                     <span>{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Absorption' : 'Penyerapan' }}</span>
-                    <span class="font-semibold text-orange-500">{{ $project->progress }}%</span>
+                    <span class="font-semibold {{ $project->is_over_budget ? 'text-rose-500' : 'text-orange-500' }}">{{ number_format($project->raw_progress, 1, ',', '.') }}%</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-4">
-                    <div class="h-full bg-orange-500 rounded-full" style="width: {{ $project->progress }}%"></div>
+                    <div class="h-full {{ $project->is_over_budget ? 'bg-rose-500' : 'bg-orange-500' }} rounded-full" style="width: {{ $project->progress }}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $project->progress }}"></div>
                 </div>
+                @if ($project->is_over_budget)
+                    <p class="text-[10px] font-semibold text-rose-500 mb-3">{{ ($appSettings->bahasa ?? 'id') === 'en' ? 'Over budget' : 'Melebihi pagu' }}</p>
+                @endif
 
                 <div class="flex items-center justify-between text-xs">
                     <div>

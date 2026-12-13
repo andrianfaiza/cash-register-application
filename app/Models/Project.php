@@ -12,6 +12,9 @@ use Spatie\Activitylog\Traits\LogsActivity;
 /**
  * @property-read int $spent
  * @property-read int $progress
+ * @property-read float $raw_progress
+ * @property-read int $remaining_budget
+ * @property-read bool $is_over_budget
  */
 class Project extends Model
 {
@@ -51,6 +54,18 @@ class Project extends Model
     }
 
     /**
+     * Transaksi kas keluar yang sudah sukses dan dihitung sebagai penyerapan proyek.
+     *
+     * @return HasMany<Transaction, $this>
+     */
+    public function successfulExpenses(): HasMany
+    {
+        return $this->hasMany(Transaction::class, 'proyek_id')
+            ->where('tipe', 'keluar')
+            ->where('status', 'Sukses');
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function projectLead(): BelongsTo
@@ -73,7 +88,33 @@ class Project extends Model
     protected function progress(): Attribute
     {
         return Attribute::get(fn (): int => $this->pagu_anggaran > 0
-            ? (int) min(100, round(($this->spent / $this->pagu_anggaran) * 100))
+            ? (int) min(100, max(0, round($this->raw_progress)))
             : 0);
+    }
+
+    /**
+     * Persentase aktual sebelum dibatasi untuk progress bar.
+     */
+    protected function rawProgress(): Attribute
+    {
+        return Attribute::get(fn (): float => $this->pagu_anggaran > 0
+            ? round(($this->spent / $this->pagu_anggaran) * 100, 1)
+            : 0.0);
+    }
+
+    /**
+     * Sisa anggaran tidak boleh negatif meskipun penyerapan melewati pagu.
+     */
+    protected function remainingBudget(): Attribute
+    {
+        return Attribute::get(fn (): int => max(0, $this->pagu_anggaran - $this->spent));
+    }
+
+    /**
+     * Penanda untuk menampilkan status melewati pagu secara eksplisit.
+     */
+    protected function isOverBudget(): Attribute
+    {
+        return Attribute::get(fn (): bool => $this->spent > $this->pagu_anggaran);
     }
 }

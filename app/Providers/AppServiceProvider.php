@@ -58,7 +58,7 @@ class AppServiceProvider extends ServiceProvider
                 $projects = Project::query()
                     ->where('status', 'aktif')
                     ->where('pagu_anggaran', '>', 0)
-                    ->withSum(['transactions as spent' => fn ($query) => $query->where('tipe', 'keluar')->where('status', 'Sukses')], 'nominal')
+                    ->withSum(['successfulExpenses as spent'], 'nominal')
                     ->get();
                 foreach ($projects as $proj) {
                     $spent = (int) ($proj->spent ?? 0);
