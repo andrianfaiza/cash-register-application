@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Transaction;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
@@ -17,6 +18,12 @@ class KasSeeder extends Seeder
      */
     public function run(): void
     {
+        $admin = User::where('email', 'admin@winner.co.id')->first();
+        if (! $admin) {
+            $this->call(LoginSeeder::class);
+            $admin = User::where('email', 'admin@winner.co.id')->firstOrFail();
+        }
+
         // Nonaktifkan foreign key checks sementara untuk truncate bersih
         Schema::disableForeignKeyConstraints();
         Transaction::truncate();
@@ -41,7 +48,7 @@ class KasSeeder extends Seeder
         // 3. SEED PROYEK CONTOH
         $proyekERP = Project::create([
             'nama_proyek' => 'Pengembangan Sistem ERP & Kas',
-            'kategori_proyek' => 'IT & Software',
+            'kategori_proyek' => 'teknologi',
             'deskripsi' => 'Pengembangan aplikasi pencatatan keuangan dan integrasi inventaris perusahaan.',
             'pagu_anggaran' => 85000000,
             'tanggal_mulai' => now()->startOfMonth()->subMonths(1),
@@ -53,7 +60,7 @@ class KasSeeder extends Seeder
 
         $proyekRenovasi = Project::create([
             'nama_proyek' => 'Renovasi Ruang Kantor & Server',
-            'kategori_proyek' => 'Infrastruktur',
+            'kategori_proyek' => 'renovasi',
             'deskripsi' => 'Peremajaan ruang kerja lantai 2 dan instalasi rack server baru.',
             'pagu_anggaran' => 50000000,
             'tanggal_mulai' => now()->startOfMonth(),
@@ -65,7 +72,7 @@ class KasSeeder extends Seeder
 
         $proyekMarketing = Project::create([
             'nama_proyek' => 'Kampanye Digital Marketing Q3',
-            'kategori_proyek' => 'Marketing',
+            'kategori_proyek' => 'teknologi',
             'deskripsi' => 'Pemasaran produk lewat media sosial, Google Ads, dan event promosi.',
             'pagu_anggaran' => 35000000,
             'tanggal_mulai' => now()->startOfMonth(),
@@ -77,7 +84,7 @@ class KasSeeder extends Seeder
 
         $proyekHardware = Project::create([
             'nama_proyek' => 'Pengadaan Laptop & Perangkat IT',
-            'kategori_proyek' => 'Pengadaan',
+            'kategori_proyek' => 'infrastruktur',
             'deskripsi' => 'Pengadaan workstation developer dan perangkat display meeting.',
             'pagu_anggaran' => 60000000,
             'tanggal_mulai' => now()->startOfMonth(),
@@ -317,6 +324,17 @@ class KasSeeder extends Seeder
                 'status' => 'Sukses',
             ],
             [
+                'tipe' => 'masuk',
+                'nominal' => 20000000,
+                'tanggal' => $now->copy()->subDays(5)->format('Y-m-d'),
+                'kategori' => 'pinjaman',
+                'proyek_id' => null,
+                'deskripsi' => 'Pinjaman kerja dari lembaga keuangan untuk tambahan modal operasi',
+                'rekening_id' => $rekMandiri,
+                'verifikasi_langsung' => true,
+                'status' => 'Sukses',
+            ],
+            [
                 'tipe' => 'keluar',
                 'nominal' => 3500000,
                 'tanggal' => $now->format('Y-m-d'),
@@ -327,9 +345,23 @@ class KasSeeder extends Seeder
                 'verifikasi_langsung' => false,
                 'status' => 'Pending',
             ],
+            [
+                'tipe' => 'keluar',
+                'nominal' => 900000,
+                'tanggal' => $now->copy()->subDay()->format('Y-m-d'),
+                'kategori' => 'operasional',
+                'proyek_id' => null,
+                'deskripsi' => 'Pengajuan biaya kurir ditolak karena bukti transaksi tidak lengkap',
+                'rekening_id' => $rekTunai,
+                'verifikasi_langsung' => false,
+                'status' => 'Gagal',
+            ],
         ];
 
         foreach ($transactions as $data) {
+            $data['penanggung_jawab_id'] = $admin->id;
+            $data['created_by'] = $admin->id;
+            $data['updated_by'] = $admin->id;
             Transaction::create($data);
         }
     }
